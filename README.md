@@ -73,6 +73,15 @@ supabase/schema.sql           database, security rules and starting content
 
 Copy a file in `assets/js/sims/`, change its `id`, `subject`, `title` and `mount` code, add its `<script>` line to `index.html` before `store.js`, and commit. Then open **Admin → Labs** and press **Add them to the site**.
 
+## Phase 7: branding, reports, challenges, blog, Google sign-in
+
+- **Admin → Site & Branding**: platform name (English/Amharic), tagline, colour, logo, certificate issuer. Saved in `app_settings.brand`, cached in the browser.
+- **New labs**: Ray optics bench (lenses, mirrors, prism, critical angle), Genetics (DNA → protein, mutations, Punnett squares up to 3 traits), Advanced calculus (area and volume of revolution, Taylor series, slope fields with Euler), Applied maths (3D nets, probability and line fitting, vectors and wave interference).
+- **Upgrades**: Mini CAD exports STL with the holes really cut out (solid geometry); the hydrocarbon builder names rings (cyclo-), alcohols and carboxylic acids; optional lab sounds and effects (drops and colour flashes in titration, sparks and smoke in the circuit designer, strobe trails and landing dust in projectiles).
+- **Lab reports** (`assets/js/pages/reports.js`), **teacher challenges, badges and grade sheets** (`challenges.js`), **blog** (`blog.js`), **simulation library** (`library.js`), **CSV student import** (Admin → Users), **offline progress file**.
+- **Speed**: pages show at once from the last saved copy while the database loads; database calls give up after 15 s; a stuck page offers “Try again / Go home”; menu links reload the current page.
+- Database: `supabase/phase7.sql` (in `ALL_IN_ONE.sql`, now 32 tables).
+
 ## Phase 4: Physics, anatomy and reaction labs, classroom, sign-up
 
 - **Physics** now contains electricity and mechanics: circuit builder, Ohm's law, PhET circuit kit, **projectile motion** (planets, target game), **pendulum and energy** (KE/PE bars, measured vs formula period, damping) and **forces and motion** (F = m × a with friction and a velocity graph).

@@ -130,11 +130,14 @@ SIMS.push({ id: 'circuit-studio', subject: 'physics', position: 10, title: 'Circ
       else if (p.t === 'ammeter' || p.t === 'voltmeter') { lead(0, mid - s); lead(mid + s, len); c.beginPath(); c.arc(mid, 0, s, 0, 7); c.fill(); c.stroke(); c.save(); c.translate(mid, 0); c.rotate(-ang); c.fillStyle = T.ink; c.font = 'bold 13px system-ui'; c.textAlign = 'center'; c.fillText(p.t === 'ammeter' ? 'A' : 'V', 0, 5); c.restore(); }
       c.restore();
     };
+    let fx = [], shortOn = false; // sparks and smoke
+    const burst = (x, y, n, smoke) => { for (let k = 0; k < n; k++) { const a = Math.random() * 6.28, v = 40 + Math.random() * 120; fx.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - (smoke ? 30 : 0), life: smoke ? 1.6 : .45, t: 0, smoke: !!smoke && k % 2 === 0 }); } };
     return { frame(dt) {
       solve(parts);
       // safety: short circuits and burnt LEDs
       let warn = null;
-      parts.filter(p => p.t === 'led' && !p.burnt && p.I > LED_MAX).forEach(p => { p.burnt = true; p.ledOn = false; if (sel === p) props(); });
+      parts.filter(p => p.t === 'led' && !p.burnt && p.I > LED_MAX).forEach(p => { p.burnt = true; p.ledOn = false; if (sel === p) props(); burst((p.a[0] + p.b[0]) / 2 * GRID, (p.a[1] + p.b[1]) / 2 * GRID, 26, true); if (STEM.sound) STEM.sound.play('spark', 300); });
+      { const sh = parts.some(p => p.t === 'battery' && Math.abs(p.I) > 5); if (sh && !shortOn) { parts.filter(p => p.t === 'battery').forEach(p => burst((p.a[0] + p.b[0]) / 2 * GRID, (p.a[1] + p.b[1]) / 2 * GRID, 18, true)); if (STEM.sound) STEM.sound.play('spark', 300); } shortOn = sh; if (sh && Math.random() < dt * 6) parts.filter(p => p.t === 'battery').forEach(p => burst((p.a[0] + p.b[0]) / 2 * GRID, (p.a[1] + p.b[1]) / 2 * GRID, 2, true)); }
       if (parts.some(p => p.t === 'battery' && Math.abs(p.I) > 5)) warn = '<b>Short circuit!</b> Current goes straight back to the battery with almost no resistance. A real battery gets hot and can catch fire. Add a bulb or resistor to the loop.';
       else if (parts.some(p => p.t === 'led' && p.burnt)) warn = '<b>LED burnt out!</b> More than 30 mA flowed through it. Put a resistor in series (try 330 Ω with a 9 V battery), then select the LED and press “Replace”.';
       else if (parts.some(p => p.t === 'ammeter' && parts.filter(q => q.t === 'battery').length && Math.abs(p.I) > 5)) warn = '<b>Ammeter in parallel!</b> An ammeter has almost no resistance: connect it in series, in line with the part.';
@@ -155,6 +158,10 @@ SIMS.push({ id: 'circuit-studio', subject: 'physics', position: 10, title: 'Circ
           if (txt) { c.font = 'bold 12px system-ui'; const tw = c.measureText(txt).width + 10; c.fillStyle = p.t === 'voltmeter' || p.t === 'ammeter' ? '#0f172a' : T.bg; c.fillRect(mx - tw / 2, my + 18, tw, 18); c.fillStyle = p.t === 'voltmeter' || p.t === 'ammeter' ? '#7CFC9a' : T.ink; c.textAlign = 'center'; c.fillText(txt, mx, my + 31); } }
         else if (p.t === 'battery' || p.t === 'resistor' || p.t === 'bulb') { const mx = (x1 + x2) / 2, my = (y1 + y2) / 2; c.font = '11px system-ui'; c.fillStyle = T.mut; c.textAlign = 'center'; c.fillText(p.t === 'battery' ? p.v + ' V' : p.v + ' Ω', mx + (y1 === y2 ? 0 : 26), my + (y1 === y2 ? 26 : 4)); }
       });
+      // sparks (yellow) and smoke (grey) from a burnt LED or a short circuit
+      fx = fx.filter(q => { q.t += dt; if (q.t > q.life) return false; q.x += q.vx * dt; q.y += q.vy * dt; const k = q.t / q.life;
+        if (q.smoke) { q.vx *= .96; q.vy = q.vy * .96 - 20 * dt; c.fillStyle = `rgba(110,110,120,${.35 * (1 - k)})`; c.beginPath(); c.arc(q.x, q.y, 6 + 18 * k, 0, 7); c.fill(); }
+        else { q.vy += 300 * dt; c.fillStyle = `rgba(255,${180 + Math.random() * 60 | 0},40,${1 - k})`; c.beginPath(); c.arc(q.x, q.y, 2.2, 0, 7); c.fill(); } return true; });
       // placing preview
       if (dragFrom && hover) { c.strokeStyle = '#3d6fe6'; c.setLineDash([5, 4]); c.lineWidth = 2; c.beginPath(); c.moveTo(dragFrom[0] * GRID, dragFrom[1] * GRID); c.lineTo(hover[0] * GRID, hover[1] * GRID); c.stroke(); c.setLineDash([]); }
       if (hover) { c.strokeStyle = '#3d6fe6'; c.lineWidth = 2; c.beginPath(); c.arc(hover[0] * GRID, hover[1] * GRID, 6, 0, 7); c.stroke(); }

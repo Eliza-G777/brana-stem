@@ -14,6 +14,8 @@ STEM.pages.push({
         <label>Username <small class="muted">(or your full login email)</small><input name="u" required autocomplete="username" autocapitalize="none" spellcheck="false"></label>
         <label>Password<input name="p" type="password" required autocomplete="current-password"></label>
         <button class="btn y" type="submit">Log in</button><p class="formmsg" aria-live="polite"></p>
+        <div class="ordiv"><span>or</span></div>
+        <button type="button" class="btn ghost gbtn"><svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg> Continue with Google (Gmail)</button>
         <p class="note">Forgot your password? Ask your teacher to reset it.</p>
         <p class="signupcta">New here? <a href="#signup">Student sign-up with your class code</a> · <a href="#signup-teacher">Teacher sign-up</a></p>
         <p class="note">Admin: trouble logging in? Open the <a href="#setup">setup check</a>.</p>
@@ -29,6 +31,7 @@ STEM.pages.push({
       catch (e) { msg.textContent = ui.err(e); if (el.querySelector('.diag').open) showDiag(); }
     };
     f.onsubmit = e => { e.preventDefault(); go(f.u.value, f.p.value); };
+    f.querySelector('.gbtn').onclick = async () => { msg.textContent = 'Opening Google…'; try { await store().googleSignIn(); } catch (e) { msg.textContent = ui.err(e); } };
     const showDiag = async () => {
       const box = el.querySelector('.diagout'); if (!box) return;
       let d; try { d = await store().diag(); } catch (e) { d = { error: ui.err(e) }; }
@@ -96,6 +99,16 @@ STEM.pages.push({
   name: 'dashboard', match: r => r === 'dashboard' ? {} : null, roles: ['student', 'teacher', 'admin', 'pending'],
   async render(el) {
     const me = STEM.state.user;
+    if (me.role === 'pending' && me.via) { // signed up by themselves (e.g. with Google): finish with a class code
+      el.innerHTML = ui.band(`Welcome, ${E(me.full_name || me.username)}`, 'One last step to finish signing up.', '#0e6b5c') + `<div class="band"><div class="wrap narrow"><form class="card stackform finish">
+        <p class="lead">Type the <b>class code</b> your teacher gave you. You will join that class as a student.</p>
+        <label>Class code<input name="code" required maxlength="20" autocapitalize="characters" spellcheck="false" placeholder="e.g. AB12CD" style="text-transform:uppercase;letter-spacing:2px"></label>
+        <p class="note">Teachers: type the school teacher code instead. No code? Ask the club admin to approve you (your username is <b>${E(me.username)}</b>).</p>
+        <div class="row"><button class="btn y">Finish</button><a class="btn ghost" href="#physics">Try the labs first</a></div><p class="formmsg" aria-live="polite"></p></form></div></div>`;
+      const f = el.querySelector('.finish'); f.onsubmit = async e => { e.preventDefault(); const msg = f.querySelector('.formmsg'); msg.textContent = 'Checking…';
+        try { const role = await store().finishSignup(f.code.value); const u = await store().refreshMe(); STEM.state.user = u; STEM.renderNav(); ui.toast(role === 'teacher' ? 'Welcome, teacher!' : 'Welcome! You joined the class.'); location.hash = role === 'teacher' ? 'classes' : 'dashboard'; STEM.route(); } catch (er) { msg.textContent = ui.err(er); } };
+      return;
+    }
     if (me.role === 'pending') {
       el.innerHTML = ui.band(`Welcome, ${E(me.full_name || me.username)}`, 'Your teacher account is waiting for approval.', '#0e6b5c') + `<div class="band"><div class="wrap narrow"><div class="card pendingcard">
         <p class="lead">⏳ The club admin needs to approve your teacher account before you can create classes and see student work.</p>
@@ -152,13 +165,13 @@ const certHTML = (c, name) => {
   const rule = c.subject_id === 'all' ? STEM.LEVELS.scholar.rule : STEM.LEVELS[c.level].rule;
   return `<div class="certificate" style="--lc:${color}">
     <div class="cinner">
-      <div class="ctop"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="4" fill="var(--lc)"/><ellipse cx="20" cy="20" rx="16" ry="6" fill="none" stroke="currentColor" stroke-width="1.6"/><ellipse cx="20" cy="20" rx="16" ry="6" fill="none" stroke="currentColor" stroke-width="1.6" transform="rotate(60 20 20)"/><ellipse cx="20" cy="20" rx="16" ry="6" fill="none" stroke="currentColor" stroke-width="1.6" transform="rotate(120 20 20)"/></svg><span><b>${E(STEM.CONFIG.clubName)}</b> · STEM Club · ${E(STEM.CONFIG.schoolName)}</span></div>
+      <div class="ctop"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="4" fill="var(--lc)"/><ellipse cx="20" cy="20" rx="16" ry="6" fill="none" stroke="currentColor" stroke-width="1.6"/><ellipse cx="20" cy="20" rx="16" ry="6" fill="none" stroke="currentColor" stroke-width="1.6" transform="rotate(60 20 20)"/><ellipse cx="20" cy="20" rx="16" ry="6" fill="none" stroke="currentColor" stroke-width="1.6" transform="rotate(120 20 20)"/></svg><span>${E(STEM.brand ? STEM.brand.issuer() : STEM.CONFIG.clubName + ' · STEM Club · ' + STEM.CONFIG.schoolName)}</span></div>
       <p class="ckind">Certificate of achievement</p>
       <p class="clevel">${E(lvl)}${c.subject_id === 'all' ? '' : ` <span>in ${E(S.name)}</span>`}</p>
       <p class="cto">awarded to</p><p class="cname">${E(name)}</p>
       <p class="crule">for meeting the club standard: ${E(rule.charAt(0).toLowerCase() + rule.slice(1))}.</p>
       <div class="cfoot"><div><b>${fmtDate(c.issued_at)}</b><small>Date issued</small></div>
-        <div class="cseal"><svg viewBox="0 0 120 120"><defs><path id="ring" d="M60 60 m-44 0 a44 44 0 1 1 88 0 a44 44 0 1 1 -88 0"/></defs><circle cx="60" cy="60" r="56" fill="var(--lc)"/><circle cx="60" cy="60" r="48" fill="none" stroke="#fff" stroke-width="1.5" stroke-dasharray="2 3"/><text font-size="9.5" fill="#fff" letter-spacing="2"><textPath href="#ring">BRANA STEM · ${E(lvl.toUpperCase())} ·</textPath></text><text x="60" y="68" text-anchor="middle" font-size="26" font-weight="700" fill="#fff">${c.subject_id === 'all' ? '★' : c.level}</text></svg></div>
+        <div class="cseal"><svg viewBox="0 0 120 120"><defs><path id="ring" d="M60 60 m-44 0 a44 44 0 1 1 88 0 a44 44 0 1 1 -88 0"/></defs><circle cx="60" cy="60" r="56" fill="var(--lc)"/><circle cx="60" cy="60" r="48" fill="none" stroke="#fff" stroke-width="1.5" stroke-dasharray="2 3"/><text font-size="9.5" fill="#fff" letter-spacing="2"><textPath href="#ring">${E((STEM.CONFIG.clubName || 'Brana STEM').toUpperCase())} · ${E(lvl.toUpperCase())} ·</textPath></text><text x="60" y="68" text-anchor="middle" font-size="26" font-weight="700" fill="#fff">${c.subject_id === 'all' ? '★' : c.level}</text></svg></div>
         <div><b>${E(c.code)}</b><small>Check at ${E(location.host || 'the club website')}/#verify</small></div></div>
     </div></div>`;
 };

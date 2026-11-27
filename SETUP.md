@@ -13,10 +13,12 @@ You never need to edit `assets/js/config.js`. All settings go into Netlify.
 
 ## 2. Prepare the database (Supabase)
 
-1. In your Supabase project open **SQL Editor → New query**. Paste **all** of `supabase/ALL_IN_ONE.sql` and click **Run**. The last result must say **club_tables_found = 24**.
-   It is safe to run again. Run it again after every update that changes the database. It contains `schema.sql`, `phase2.sql`, `phase3.sql`, `phase4.sql`, `phase5.sql` and `permissions.sql`.
-   Already set up before? Running `ALL_IN_ONE.sql` again is enough: it keeps all your data and adds what is new (Phase 5: ratings, likes, leaderboard, teacher sign-up. Phase 6: About & team page, class and course logos, project studios, student CVs).
-2. **Authentication → Sign In / Providers**: turn **off** "Allow new users to sign up". Under **Email**, turn **off** "Confirm email".
+1. In your Supabase project open **SQL Editor → New query**. Paste **all** of `supabase/ALL_IN_ONE.sql` and click **Run**. The last result must say **club_tables_found = 32**.
+   It is safe to run again. Run it again after every update that changes the database. It contains `schema.sql`, `phase2.sql` … `phase7.sql` and `permissions.sql`.
+   Already set up before? Running `ALL_IN_ONE.sql` again is enough: it keeps all your data and adds what is new (Phase 5: ratings, likes, leaderboard, teacher sign-up. Phase 6: About & team page, class and course logos, project studios, student CVs. Phase 7: Site & Branding, lab reports, teacher challenges and badges, blog, Google sign-in, new labs).
+   Seeing **Electricity** as its own subject next to Physics? That comes from an old setup file. Run `supabase/fix_electricity.sql` once (or `ALL_IN_ONE.sql` again): Electricity's labs, exams and courses move into Physics.
+
+2. **Authentication → Sign In / Providers**: under **Email**, turn **off** "Confirm email". Leave "Allow new users to sign up" **off**, unless you want *Sign in with Google* (see below): then it must be **on**. That is safe: anyone who signs themselves up waits as "pending" until they type a class code or you approve them.
 3. **Project Settings → API Keys → Legacy API keys** (and **Data API** for the URL): keep this page open for step 3.
 
 You do **not** need to create users in Supabase. The site does that.
@@ -107,6 +109,35 @@ Brana STEM installs as an app on Android, iPhone, Windows, Mac and Chromebook, s
 ## Students signing up
 
 Students open the login page and choose **Create an account with your class code**. They type the class code, their name, grade, a username and a password, and they are added to that class straight away. Teachers can still create accounts in bulk (Students → Add students). To stop self sign-up, untick the box in Admin → Users.
+
+## Sign in with Google (Gmail)
+
+Students and teachers can log in with their Google account. It takes about 10 minutes to turn on:
+
+1. Go to **console.cloud.google.com** → make a project (e.g. "Brana STEM") → **APIs & Services → OAuth consent screen**: choose *External*, app name "Brana STEM", your email, then **Publish app**.
+2. **APIs & Services → Credentials → Create credentials → OAuth client ID** → *Web application*. Under **Authorised redirect URIs** add: `https://YOUR-PROJECT.supabase.co/auth/v1/callback` (your Supabase URL + `/auth/v1/callback`). Copy the **Client ID** and **Client secret**.
+3. In Supabase: **Authentication → Sign In / Providers → Google**: turn it on, paste the Client ID and secret, Save. On the same page turn **on** "Allow new users to sign up".
+4. **Authentication → URL Configuration**: Site URL = `https://dangila-stem.netlify.app`, and add `https://dangila-stem.netlify.app/**` under Redirect URLs.
+5. Done: the login page shows **Continue with Google**. A new Google user is asked for their **class code** (they join that class as a student) or the **teacher code** (they become a teacher). Without a code they wait in **Admin → Users → Waiting for approval**, where you can approve them as a student or a teacher.
+
+## Site & Branding
+
+**Admin → Site & Branding**: change the name (English and Amharic), tagline, brand colour, logo and the certificate issuer line. The header, footer, About page, page titles and certificates change for everyone at once. "Back to Brana STEM" undoes it. (The name under the app icon on phones stays "Brana STEM".)
+
+## Lab reports, challenges and badges
+
+- Under every lab there is a **📝 Lab report** drawer: hypothesis, method, snapshots of the simulation, the data table, conclusion. Print it as a PDF, save it to the profile, or hand it in. Drafts stay in the browser, even offline.
+- **Class → Challenges** (teachers): make a challenge from a lab. *Number answers* (e.g. "volume of revolution of y = x² from 0 to 1" = 0.628) and *lab missions* are graded automatically; *lab reports* you mark yourself. Passing gives the badge you chose; badges show on the student's CV. The table at the bottom is the class progress: print it as a grade sheet or download CSV.
+
+## Blog
+
+Everyone with an account can write posts (**Blog → Write a post**) with a cover picture and tags; anyone can read published posts, and logged-in users can like and comment. Teachers and the admin can hide or delete any post or comment.
+
+## Simulation library and bulk import
+
+- **Simulations → Simulation library**: 37 free simulations from PhET and Falstad. The admin can add any of them to a subject with one click. They need the internet; our own labs work offline.
+- **Admin → Users → Import students (CSV)**: a whole class at once. Columns `full_name, username, password, grade, class_code` (only the name is needed). Print the login slips at the end.
+- Shared computers with bad internet: lab time that cannot be saved waits in the browser and is sent later. Students can also use **My profile → Progress file** to carry it on a USB stick.
 
 ## If something goes wrong
 

@@ -74,7 +74,7 @@ STEM.pages.push({
     const staff = ui.isStaff(), me = STEM.state.user;
     let d; try { d = await store().getClass(id); } catch (e) { el.innerHTML = ui.band('Class not found') + '<div class="band"><div class="wrap"><a href="#classes">All classes</a></div></div>'; return; }
     const { cls: c, people, posts, comments, authors } = d, likes = d.likes || [];
-    const tabs = [['stream', 'Stream'], ['work', 'Classwork'], ['people', 'People']].concat(staff || c.leaderboard !== false ? [['leaders', 'Leaderboard']] : []).concat(staff ? [['grades', 'Grades'], ['feedback', 'Feedback']] : []);
+    const tabs = [['stream', 'Stream'], ['work', 'Classwork'], ['challenges', 'Challenges'], ['people', 'People']].concat(staff || c.leaderboard !== false ? [['leaders', 'Leaderboard']] : []).concat(staff ? [['grades', 'Grades'], ['feedback', 'Feedback']] : []);
     const tab = tabs.some(t => t[0] === tabByClass[id]) ? tabByClass[id] : 'stream';
     const amStudent = people.some(p => p.user_id === me.id && p.role === 'student');
     const author = uid => (authors && authors[uid]) || (people.find(p => p.user_id === uid) || {}).full_name || 'Teacher';
@@ -138,6 +138,7 @@ STEM.pages.push({
       const aw = body.querySelector('.addw'); if (aw) aw.onclick = () => workDialog(id);
     }
 
+    if (tab === 'challenges') { try { await STEM.challenges.tab(body, { c, id, staff, people }); } catch (e) { body.innerHTML = `<p class="empty">${E(ui.err(e))}</p>`; } }
     if (tab === 'people') {
       const teachers = people.filter(p => p.role === 'teacher'), students = people.filter(p => p.role === 'student');
       body.innerHTML = `<h3 class="sec">Teachers</h3><ul class="plist">${teachers.map(p => `<li><span class="av">${E((p.full_name || '?')[0])}</span>${E(p.full_name || p.username)}</li>`).join('') || '<li class="empty">None</li>'}</ul>

@@ -17,6 +17,6 @@ grant execute on function public.ai_take(uuid) to service_role;
 -- ask the Data API to see the new tables straight away
 notify pgrst, 'reload schema';
 
--- Check: this should list 24 tables, including profiles, labs and courses.
+-- Check: this should list 32 tables, including profiles, labs and courses.
 select count(*) as club_tables_found from information_schema.tables
- where table_schema = 'public' and table_name in ('profiles','subjects','labs','news','lab_progress','exams','exam_questions','attempts','certificates','app_settings','ai_usage','courses','lessons','assignments','submissions','classes','class_members','class_posts','post_comments','post_likes','ratings','team_members','projects','cv_profiles');
+ where table_schema = 'public' and table_name in ('profiles','subjects','labs','news','lab_progress','exams','exam_questions','attempts','certificates','app_settings','ai_usage','courses','lessons','assignments','submissions','classes','class_members','class_posts','post_comments','post_likes','ratings','team_members','projects','cv_profiles','lab_reports','challenges','challenge_keys','challenge_submissions','badges','blog_posts','blog_comments','blog_likes');

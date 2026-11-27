@@ -184,6 +184,7 @@ function demoStore() {
       p.completed = true; p.interactions++; p.last_at = nowISO(); save(); return p;
     }),
     getAbout: () => ok({ ...STEM.DEFAULT_ABOUT, ...((db.settings || {}).about || {}) }),
+    getBrand: () => ok({ ...STEM.DEFAULT_BRAND, ...((db.settings || {}).brand || {}) }),
     listTeam: () => ok((db.team || []).filter(m => m.published || isAdmin()).sort((a, b) => a.position - b.position || a.name.localeCompare(b.name))),
     saveTeam: m => run(() => { need('admin'); db.team = db.team || []; const i = db.team.findIndex(x => x.id === m.id); const row = { published: true, position: 0, title: '', grade: '', bio: '', photo: '', grp: 'member', ...(i >= 0 ? db.team[i] : {}), ...m, id: m.id || uid() }; if (!String(row.name || '').trim()) throw new Error('Type a name'); if (i >= 0) db.team[i] = row; else db.team.push({ ...row, created_at: nowISO() }); save(); return row; }),
     deleteTeam: id => run(() => { need('admin'); db.team = (db.team || []).filter(x => x.id !== id); save(); }),
@@ -191,6 +192,48 @@ function demoStore() {
     getProject: id => run(() => { const x = (db.projects || []).find(p => p.id === id); if (!x || !(x.is_public || (me && (x.user_id === me.id || isStaff())))) return null; const u = db.users.find(u => u.id === x.user_id) || {}; return { ...x, owner: u.full_name, username: u.username, mine: !!me && x.user_id === me.id }; }),
     saveProject: p => run(() => { need(); if (me.role === 'pending') throw new Error('Your account is waiting for approval'); db.projects = db.projects || []; const i = db.projects.findIndex(x => x.id === p.id && x.user_id === me.id); const row = { notes: '', data: {}, is_public: false, ...(i >= 0 ? db.projects[i] : { id: uid(), user_id: me.id, created_at: nowISO() }), ...p, user_id: me.id, updated_at: nowISO() }; if (!row.id) row.id = uid(); if (i >= 0) db.projects[i] = row; else db.projects.push(row); save(); return row; }),
     deleteProject: id => run(() => { need(); db.projects = (db.projects || []).filter(x => !(x.id === id && x.user_id === me.id)); save(); }),
+    // ---- Lab reports
+    listReports: () => run(() => { need(); return (db.reports || []).filter(r => r.user_id === me.id).sort((a, b) => b.updated_at.localeCompare(a.updated_at)).map(({ results, ...r }) => ({ ...r, items: (results || []).length })); }),
+    getReport: id => run(() => { const r = (db.reports || []).find(x => x.id === id); if (!r || !(r.shared || (me && (r.user_id === me.id || isStaff())))) throw new Error('Report not found'); const u = db.users.find(x => x.id === r.user_id) || {}; return { ...r, author_name: u.full_name, author_username: u.username }; }),
+    saveReport: ({ id, ...r }) => run(() => { need(); if (me.role === 'pending') throw new Error('Your account is waiting for approval'); db.reports = db.reports || []; const i = id ? db.reports.findIndex(x => x.id === id && x.user_id === me.id) : -1; const row = { lab_id: '', title: '', hypothesis: '', method: '', results: [], conclusion: '', shared: false, ...(i >= 0 ? db.reports[i] : { id: uid(), created_at: nowISO() }), ...r, user_id: me.id, updated_at: nowISO() }; if (i >= 0) db.reports[i] = row; else db.reports.push(row); save(); return row; }),
+    deleteReport: id => run(() => { need(); db.reports = (db.reports || []).filter(x => !(x.id === id && x.user_id === me.id)); save(); }),
+    // ---- Teacher challenges, auto-grading and badges
+    listChallenges: classId => run(() => { need(); const mem = isStaff() || db.class_members.some(m => m.class_id === classId && m.user_id === me.id); if (!mem) return [];
+      return (db.challenges || []).filter(c => c.class_id === classId).sort((a, b) => b.created_at.localeCompare(a.created_at)).map(c => { const k = (db.challenge_keys || []).find(x => x.challenge_id === c.id) || {}; return isStaff() ? { ...c, key: k } : c; }); }),
+    saveChallenge: c => run(() => { need('staff'); db.challenges = db.challenges || []; db.challenge_keys = db.challenge_keys || []; const { key = {}, ...f } = c; let row;
+      const i = db.challenges.findIndex(x => x.id === f.id); if (i >= 0) { row = db.challenges[i] = { ...db.challenges[i], ...f }; } else { row = { kind: 'number', unit: '', points: 10, badge: '', target: '', due_date: null, instructions: '', lab_id: '', ...f, id: uid(), created_by: me.id, created_at: nowISO() }; db.challenges.push(row); }
+      db.challenge_keys = db.challenge_keys.filter(k => k.challenge_id !== row.id).concat([{ challenge_id: row.id, answer: key.answer ?? null, tolerance: +key.tolerance || 0, mission: key.mission || '' }]); save(); return row; }),
+    deleteChallenge: id => run(() => { need('staff'); db.challenges = (db.challenges || []).filter(c => c.id !== id); db.challenge_submissions = (db.challenge_submissions || []).filter(s => s.challenge_id !== id); save(); }),
+    submitChallenge: (id, { value = '', report_id = null, mission = '' } = {}) => run(() => { need(); const ch = (db.challenges || []).find(c => c.id === id); if (!ch) throw new Error('Challenge not found');
+      if (!isStaff() && !db.class_members.some(m => m.class_id === ch.class_id && m.user_id === me.id)) throw new Error('You are not in this class');
+      const k = (db.challenge_keys || []).find(x => x.challenge_id === id) || {}; let passed = null, score = null;
+      if (ch.kind === 'number') { const v = parseFloat(String(value).replace(',', '.')); if (!isFinite(v)) throw new Error('Type a number'); passed = k.answer != null && Math.abs(v - k.answer) <= Math.max(+k.tolerance || 0, 1e-9); score = passed ? ch.points : 0; }
+      else if (ch.kind === 'mission') { const t = k.mission || ch.target; passed = !!t && mission === t; score = passed ? ch.points : 0; }
+      else { if (!report_id || !(db.reports || []).some(r => r.id === report_id && r.user_id === me.id)) throw new Error('Attach one of your lab reports'); }
+      db.challenge_submissions = db.challenge_submissions || []; db.challenge_submissions.push({ id: uid(), challenge_id: id, user_id: me.id, value: String(value || mission || '').slice(0, 200), report_id, passed, score, feedback: '', created_at: nowISO() });
+      db.badges = db.badges || []; if (passed && ch.badge && !db.badges.some(b => b.user_id === me.id && b.challenge_id === id)) db.badges.push({ id: uid(), user_id: me.id, name: ch.badge, challenge_id: id, class_id: ch.class_id, awarded_at: nowISO() });
+      save(); return { passed, score, badge: passed ? ch.badge : '' }; }),
+    listChallengeSubmissions: classId => run(() => { need(); const ids = new Set((db.challenges || []).filter(c => c.class_id === classId).map(c => c.id)); return (db.challenge_submissions || []).filter(s => ids.has(s.challenge_id) && (isStaff() || s.user_id === me.id)); }),
+    markSubmission: (id, score, passed, feedback = '') => run(() => { need('staff'); const s = (db.challenge_submissions || []).find(x => x.id === id); if (!s) throw new Error('Not found'); Object.assign(s, { score, passed, feedback });
+      const ch = db.challenges.find(c => c.id === s.challenge_id); db.badges = db.badges || []; if (passed && ch && ch.badge && !db.badges.some(b => b.user_id === s.user_id && b.challenge_id === ch.id)) db.badges.push({ id: uid(), user_id: s.user_id, name: ch.badge, challenge_id: ch.id, class_id: ch.class_id, awarded_at: nowISO() }); save(); }),
+    myBadges: () => run(() => { need(); return (db.badges || []).filter(b => b.user_id === me.id); }),
+    // ---- Blog
+    blogList: (username = null) => run(() => { const U = id => db.users.find(x => x.id === id) || {}; return (db.blog || []).filter(b => (b.published || (me && (b.user_id === me.id || isStaff()))) && (!username || U(b.user_id).username === String(username).toLowerCase())).sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .map(b => ({ id: b.id, title: b.title, excerpt: String(b.body).replace(/\s+/g, ' ').slice(0, 220), cover: b.cover, tags: b.tags, published: b.published, created_at: b.created_at, user_id: b.user_id, author_username: U(b.user_id).username, author_name: U(b.user_id).full_name, likes: (db.blog_likes || []).filter(l => l.post_id === b.id).length, comments: (db.blog_comments || []).filter(c => c.post_id === b.id).length })); }),
+    blogGet: id => run(() => { const b = (db.blog || []).find(x => x.id === id); if (!b || !(b.published || (me && (b.user_id === me.id || isStaff())))) throw new Error('Post not found'); const U = i => db.users.find(x => x.id === i) || {}, cv = (db.cvs || []).find(c => c.user_id === b.user_id);
+      return { ...b, author_username: U(b.user_id).username, author_name: U(b.user_id).full_name, author_photo: cv && cv.is_public ? cv.photo : '', likes: (db.blog_likes || []).filter(l => l.post_id === id).length, liked: !!me && (db.blog_likes || []).some(l => l.post_id === id && l.user_id === me.id),
+        comments: (db.blog_comments || []).filter(c => c.post_id === id).sort((a, c) => a.created_at.localeCompare(c.created_at)).map(c => ({ ...c, author_name: U(c.user_id).full_name, author_username: U(c.user_id).username })) }; }),
+    blogSave: b => run(() => { need(); if (me.role === 'pending') throw new Error('Your account is waiting for approval'); db.blog = db.blog || []; const i = db.blog.findIndex(x => x.id === b.id); if (i >= 0 && db.blog[i].user_id !== me.id && !isStaff()) throw new Error('Not your post');
+      const row = { body: '', cover: '', tags: [], published: true, ...(i >= 0 ? db.blog[i] : { id: uid(), user_id: me.id, created_at: nowISO() }), ...b, updated_at: nowISO() }; if (!String(row.title || '').trim()) throw new Error('Give your post a title'); if (i >= 0) db.blog[i] = row; else db.blog.push(row); save(); return row; }),
+    blogDelete: id => run(() => { need(); const b = (db.blog || []).find(x => x.id === id); if (!b || !(b.user_id === me.id || isStaff())) throw new Error('Not your post'); db.blog = db.blog.filter(x => x.id !== id); save(); }),
+    blogLike: (id, on) => run(() => { need(); db.blog_likes = (db.blog_likes || []).filter(l => !(l.post_id === id && l.user_id === me.id)); if (on) db.blog_likes.push({ post_id: id, user_id: me.id }); save(); }),
+    blogComment: (id, body) => run(() => { need(); const t = String(body || '').trim(); if (!t) throw new Error('Write a comment first'); db.blog_comments = db.blog_comments || []; const row = { id: uid(), post_id: id, user_id: me.id, body: t.slice(0, 1000), created_at: nowISO() }; db.blog_comments.push(row); save(); return row; }),
+    blogDeleteComment: id => run(() => { need(); const c = (db.blog_comments || []).find(x => x.id === id); if (!c || !(c.user_id === me.id || isStaff())) throw new Error('Not allowed'); db.blog_comments = db.blog_comments.filter(x => x.id !== id); save(); }),
+    finishSignup: code => run(() => { need(); if (me.role !== 'pending') return me.role; const c = db.classes.find(k => (k.code || '').toUpperCase() === String(code || '').trim().toUpperCase() && !k.archived);
+      if (c) { me.role = 'student'; if (!db.class_members.some(m => m.class_id === c.id && m.user_id === me.id)) db.class_members.push({ class_id: c.id, user_id: me.id, role: 'student', joined_at: nowISO() }); save(); return 'student'; }
+      const tc = (db.settings || {}).teacher_code; if (tc && tc.enabled !== false && String(code).trim().toUpperCase() === String(tc.code).toUpperCase()) { me.role = 'teacher'; save(); return 'teacher'; }
+      throw new Error('That code is not right. Ask your teacher for your class code.'); }),
+    googleSignIn: () => Promise.reject(new Error('Sign in with Google works on the live site, after the admin turns it on in Supabase (see SETUP.md).')),
     myCV: () => run(() => { need(); return (db.cvs || []).find(c => c.user_id === me.id) || null; }),
     saveCV: c => run(() => { need(); db.cvs = db.cvs || []; const i = db.cvs.findIndex(x => x.user_id === me.id); const row = { headline: '', bio: '', photo: '', skills: [], interests: '', links: [], is_public: false, ...(i >= 0 ? db.cvs[i] : {}), ...c, user_id: me.id, updated_at: nowISO() }; if (i >= 0) db.cvs[i] = row; else db.cvs.push(row); save(); return row; }),
     publicCV: username => run(() => {
@@ -199,7 +242,10 @@ function demoStore() {
       return { username: u.username, full_name: u.full_name, grade: u.grade, role: u.role, member_since: u.created_at, ...cv, labs_completed: db.progress.filter(p => p.user_id === u.id && p.completed).length,
         exams_passed: new Set(db.attempts.filter(a => a.user_id === u.id && a.passed).map(a => a.exam_id)).size,
         certificates: db.certificates.filter(c => c.user_id === u.id).map(c => ({ code: c.code, level: c.level, subject_id: c.subject_id, issued_at: c.issued_at })),
-        projects: (db.projects || []).filter(x => x.user_id === u.id && (x.is_public || mine)).map(x => ({ id: x.id, kind: x.kind, title: x.title, notes: x.notes, updated_at: x.updated_at })) };
+        projects: (db.projects || []).filter(x => x.user_id === u.id && (x.is_public || mine)).map(x => ({ id: x.id, kind: x.kind, title: x.title, notes: x.notes, updated_at: x.updated_at })),
+        badges: (db.badges || []).filter(b => b.user_id === u.id).map(b => ({ name: b.name, awarded_at: b.awarded_at })),
+        reports: (db.reports || []).filter(r => r.user_id === u.id && (r.shared || mine)).map(r => ({ id: r.id, title: r.title, lab_id: r.lab_id, updated_at: r.updated_at })),
+        blog: (db.blog || []).filter(b => b.user_id === u.id && b.published).length };
     }),
     getSettings: () => run(() => { const st = { ...(db.settings || {}) }; if (!me || me.role !== 'admin') delete st.teacher_code; return st; }),
     saveSettings: (key, value) => run(() => { need('admin'); db.settings = { ...(db.settings || {}), [key]: value }; save(); }),
@@ -404,7 +450,18 @@ function liveStore() {
     mode: 'live',
     async init() {
       await loadLib();
-      sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true } });
+      // Two fixes for "the site gets stuck until I reload":
+      //  - lock: supabase-js waits on a browser lock that can stay held after the tab sleeps; run the step directly instead.
+      //  - fetch: every request gives up after 15 s instead of waiting forever on a bad connection.
+      const timedFetch = (url, o = {}) => {
+        const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
+        if (o.signal) { if (o.signal.aborted) ctl.abort(); else o.signal.addEventListener('abort', () => ctl.abort()); }
+        return fetch(url, { ...o, signal: ctl.signal }).finally(() => clearTimeout(t));
+      };
+      sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, {
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce', lock: async (name, wait, fn) => fn() },
+        global: { fetch: timedFetch }
+      });
       const { data } = await sb.auth.getSession(); await loadMe(data.session);
       sb.auth.onAuthStateChange(async (ev, session) => { if (ev === 'SIGNED_OUT' || ev === 'SIGNED_IN') { await loadMe(session); emit(me); } });
       return me;
@@ -443,6 +500,7 @@ function liveStore() {
     myProgress: () => q(sb.from('lab_progress').select('*').eq('user_id', me.id)),
     completeCodeLab: lab => rpc('complete_code_lab', { p_lab: lab }),
     async getSettings() { const rows = await q(sb.from('app_settings').select('*')); return Object.fromEntries(rows.map(r => [r.key, r.value])); },
+    async getBrand() { const rows = await q(sb.from('app_settings').select('value').eq('key', 'brand')); return { ...STEM.DEFAULT_BRAND, ...((rows[0] || {}).value || {}) }; },
     async getAbout() { try { const rows = await q(sb.from('app_settings').select('value').eq('key', 'about')); return { ...STEM.DEFAULT_ABOUT, ...((rows[0] || {}).value || {}) }; } catch (e) { return { ...STEM.DEFAULT_ABOUT }; } },
     async listTeam() { try { return await q(sb.from('team_members').select('*').order('position').order('name')); } catch (e) { return []; } },
     saveTeam: m => { const { id, created_at, ...f } = m; return id ? q(sb.from('team_members').update(f).eq('id', id).select().single()) : q(sb.from('team_members').insert(f).select().single()); },
@@ -451,6 +509,32 @@ function liveStore() {
     getProject: id => rpc('public_project', { p_id: id }),
     saveProject: p => { const { id, owner, username, mine, created_at, user_id, ...f } = p; f.updated_at = new Date().toISOString(); return id ? q(sb.from('projects').update(f).eq('id', id).select().single()) : q(sb.from('projects').insert(f).select().single()); },
     deleteProject: id => q(sb.from('projects').delete().eq('id', id)),
+    // ---- Lab reports
+    listReports: () => q(sb.from('lab_reports').select('id,lab_id,title,shared,created_at,updated_at').eq('user_id', me.id).order('updated_at', { ascending: false })),
+    getReport: id => rpc('public_report', { p_id: id }).then(r => { if (!r) throw new Error('Report not found'); return r; }),
+    saveReport: r => { const { id, user_id, created_at, author_name, author_username, items, ...f } = r; f.updated_at = new Date().toISOString(); return id ? q(sb.from('lab_reports').update(f).eq('id', id).select().single()) : q(sb.from('lab_reports').insert(f).select().single()); },
+    deleteReport: id => q(sb.from('lab_reports').delete().eq('id', id)),
+    // ---- Teacher challenges, auto-grading and badges
+    async listChallenges(classId) { const rows = await q(sb.from('challenges').select('*').eq('class_id', classId).order('created_at', { ascending: false }));
+      if (me && ['teacher', 'admin'].includes(me.role) && rows.length) { const keys = await q(sb.from('challenge_keys').select('*').in('challenge_id', rows.map(r => r.id))); rows.forEach(r => { r.key = keys.find(k => k.challenge_id === r.id) || {}; }); } return rows; },
+    async saveChallenge(c) { const { key = {}, id, created_at, created_by, ...f } = c; const row = id ? await q(sb.from('challenges').update(f).eq('id', id).select().single()) : await q(sb.from('challenges').insert(f).select().single());
+      await q(sb.from('challenge_keys').upsert({ challenge_id: row.id, answer: key.answer ?? null, tolerance: +key.tolerance || 0, mission: key.mission || '' })); return row; },
+    deleteChallenge: id => q(sb.from('challenges').delete().eq('id', id)),
+    submitChallenge: (id, { value = '', report_id = null, mission = '' } = {}) => rpc('submit_challenge', { p_challenge: id, p_value: String(value || ''), p_report: report_id, p_mission: mission || '' }),
+    async listChallengeSubmissions(classId) { const ch = await q(sb.from('challenges').select('id').eq('class_id', classId)); if (!ch.length) return []; return q(sb.from('challenge_submissions').select('*').in('challenge_id', ch.map(c => c.id)).order('created_at')); },
+    markSubmission: (id, score, passed, feedback = '') => rpc('mark_submission', { p_id: id, p_score: score, p_passed: passed, p_feedback: feedback }),
+    myBadges: () => q(sb.from('badges').select('*').eq('user_id', me.id)),
+    // ---- Blog
+    blogList: (username = null) => rpc('blog_list', { p_username: username }),
+    blogGet: id => rpc('blog_get', { p_id: id }).then(r => { if (!r) throw new Error('Post not found'); return r; }),
+    blogSave: b => { const { id, user_id, created_at, author_name, author_username, author_photo, likes, liked, comments, excerpt, ...f } = b; f.updated_at = new Date().toISOString(); return id ? q(sb.from('blog_posts').update(f).eq('id', id).select().single()) : q(sb.from('blog_posts').insert(f).select().single()); },
+    blogDelete: id => q(sb.from('blog_posts').delete().eq('id', id)),
+    blogLike: (id, on) => on ? q(sb.from('blog_likes').upsert({ post_id: id, user_id: me.id })) : q(sb.from('blog_likes').delete().eq('post_id', id).eq('user_id', me.id)),
+    blogComment: (id, body) => q(sb.from('blog_comments').insert({ post_id: id, body: String(body).trim().slice(0, 1000) }).select().single()),
+    blogDeleteComment: id => q(sb.from('blog_comments').delete().eq('id', id)),
+    // Sign in with Google (Supabase OAuth). The admin turns Google on in Supabase → Authentication → Providers.
+    finishSignup: code => rpc('finish_signup', { p_code: String(code || '').trim() }),
+    googleSignIn: () => { try { sessionStorage.setItem('dscNext', 'dashboard'); } catch (e) {} return sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } } }).then(({ error }) => { if (error) throw new Error(/not enabled|provider/i.test(error.message) ? 'Sign in with Google is not turned on yet. Ask the admin (see SETUP.md, “Sign in with Google”).' : error.message); }); },
     async myCV() { const rows = await q(sb.from('cv_profiles').select('*').eq('user_id', me.id)); return rows[0] || null; },
     saveCV: c => { const { user_id, ...f } = c; return q(sb.from('cv_profiles').upsert({ ...f, user_id: me.id, updated_at: new Date().toISOString() }).select().single()); },
     publicCV: username => rpc('public_cv', { p_username: username }),
@@ -562,8 +646,21 @@ function liveStore() {
 STEM.resolveConfig = async () => {
   if (CFG.supabaseUrl && CFG.supabaseAnonKey) return 'file';
   if (location.protocol === 'file:' || /claudeusercontent|claude\.ai/.test(location.host)) return 'none';
+  // Fast start: settings saved on the last visit are used at once; Netlify is asked again in the background for next time.
   try {
-    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 4000);
+    const c = JSON.parse(localStorage.getItem('dscCfg') || 'null');
+    if (c && c.supabaseUrl && c.supabaseAnonKey) {
+      CFG.supabaseUrl = c.supabaseUrl; CFG.supabaseAnonKey = c.supabaseAnonKey; if (c.loginDomain) CFG.loginDomain = c.loginDomain;
+      setTimeout(() => fetch('/api/config', { cache: 'no-store' }).then(r => r.ok && /json/.test(r.headers.get('content-type') || '') ? r.json() : null).then(n => {
+        if (!n) return;
+        if (n.supabaseUrl && n.supabaseAnonKey) localStorage.setItem('dscCfg', JSON.stringify({ supabaseUrl: n.supabaseUrl, supabaseAnonKey: n.supabaseAnonKey, loginDomain: n.loginDomain || '' }));
+        else localStorage.removeItem('dscCfg');
+      }).catch(() => {}), 3000);
+      return 'cached';
+    }
+  } catch (e) {}
+  try {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 3500);
     const r = await fetch('/api/config', { signal: ctl.signal, cache: 'no-store' }); clearTimeout(t);
     if (r.ok && /json/.test(r.headers.get('content-type') || '')) {
       const c = await r.json();

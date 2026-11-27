@@ -48,7 +48,7 @@ const handler = async (req) => {
   const taken = await svc(`/rest/v1/profiles?username=eq.${encodeURIComponent(username)}&select=id`).then(r => r.ok ? r.json() : []);
   if (taken.length) return json({ error: `The username “${username}” is already taken. Try adding a number, e.g. ${username}${Math.floor(Math.random() * 90 + 10)}.` }, 409);
 
-  const r = await svc('/auth/v1/admin/users', { method: 'POST', body: JSON.stringify({ email: `${username}@${DOMAIN}`, password, email_confirm: true, user_metadata: { username, full_name, grade } }) });
+  const r = await svc('/auth/v1/admin/users', { method: 'POST', body: JSON.stringify({ email: `${username}@${DOMAIN}`, password, email_confirm: true, app_metadata: { brana: true }, user_metadata: { username, full_name, grade } }) });
   const u = await r.json().catch(() => ({}));
   if (!r.ok) return json({ error: /already/i.test(u.msg || u.message || '') ? 'That username is already taken.' : 'Could not create the account. Please try again.' }, 400);
   // Set the role on the new profile (never admin), then add a student to the class

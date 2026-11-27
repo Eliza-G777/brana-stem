@@ -86,6 +86,7 @@ const handler = async (req) => {
           method: 'POST',
           body: JSON.stringify({
             email: `${username}@${DOMAIN}`, password, email_confirm: true,
+            app_metadata: { brana: true },
             user_metadata: { username, full_name, grade: String(u.grade || '').slice(0, 20) }
           })
         });

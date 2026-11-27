@@ -28,14 +28,16 @@ K.logger = (el, cols, { name = 'lab-data', max = 200 } = {}) => {
     $('.kclr', box).onclick = () => { rows.length = 0; draw(); };
   };
   draw();
+  box.__log = { cols, rows, name };
   return { add: r => { rows.push(r); if (rows.length > max) rows.shift(); draw(); const s = $('.scroll', box); s.scrollTop = s.scrollHeight; }, rows, get length() { return rows.length; } };
 };
 
 K.missions = (el, list, labId) => {
   const box = $('.kmis', el), done = new Set();
+  if (labId) (STEM.MISSIONS = STEM.MISSIONS || {})[labId] = list.map(m => ({ id: m.id, title: m.title }));
   const draw = () => { box.innerHTML = `<div class="kmhead"><b>Missions</b><span class="note">${done.size} of ${list.length} done</span></div><ol>${list.map(m => `<li class="${done.has(m.id) ? 'done' : ''}"><span class="mk" aria-hidden="true">${done.has(m.id) ? '✓' : ''}</span><div><b>${E(m.title)}</b>${m.hint ? `<small>${E(m.hint)}</small>` : ''}</div></li>`).join('')}</ol>`; };
   draw();
-  return { check(state) { let changed = false; list.forEach(m => { if (!done.has(m.id)) { let ok = false; try { ok = m.check(state); } catch (e) {} if (ok) { done.add(m.id); changed = true; STEM.ui && STEM.ui.toast && STEM.ui.toast(`Mission complete: ${m.title}`); } } }); if (changed) { draw(); if (labId) STEM.markTried(labId); } }, done };
+  return { check(state) { let changed = false; list.forEach(m => { if (!done.has(m.id)) { let ok = false; try { ok = m.check(state); } catch (e) {} if (ok) { done.add(m.id); changed = true; STEM.ui && STEM.ui.toast && STEM.ui.toast(`Mission complete: ${m.title}`); if (STEM.sound) STEM.sound.play('ding'); if (labId && STEM.challenges) STEM.challenges.onMission(labId, m.id); } } }); if (changed) { draw(); if (labId) STEM.markTried(labId); } }, done };
 };
 
 K.warn = (el, text) => { const w = $('.kwarn', el); if (!w) return; if (text) { w.hidden = false; if (w.__t !== text) { w.innerHTML = text; w.__t = text; } } else { w.hidden = true; w.__t = ''; } };
@@ -64,7 +66,7 @@ K.plot = (c, x0, y0, w, h, { xr, yr, xl = '', yl = '', series = [], marks = [], 
 K.shell = ({ views = [], panel = '', aria = 'Simulation', tall = false, extra = '' }) => `
   <div class="klab">
     <div class="kmain">
-      <div class="kfigwrap">${views.length ? '<div class="kviews" role="tablist" aria-label="View"></div>' : ''}<div class="kwarn" hidden role="alert"></div>
+      <div class="kfigwrap">${views.length ? '<div class="kviews" role="tablist" aria-label="View"></div>' : ''}<button type="button" class="ksound" aria-pressed="${STEM.sound && STEM.sound.on}" title="Lab sounds">${STEM.sound && STEM.sound.on ? '🔊' : '🔈'}</button><div class="kwarn" hidden role="alert"></div>
         <div class="fig${tall ? ' tall' : ''}"><canvas aria-label="${E(aria)}"></canvas></div></div>
       <div class="panel kpanel">${panel}</div>
     </div>

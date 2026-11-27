@@ -10,7 +10,7 @@ const ui = STEM.ui = {
   fmtDate: d => { if (!d) return ''; const t = new Date(String(d).length === 10 ? d + 'T12:00:00' : d); return isNaN(t) ? E(d) : t.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); },
   fmtDur: s => { s = Math.round(s || 0); if (s < 60) return s + ' s'; const m = Math.round(s / 60); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; },
   pct: (a, b) => b ? Math.round(100 * a / b) : 0,
-  subj: id => STEM.state.subjects.find(s => s.id === id) || { id, name: id === 'all' ? 'All subjects' : (id || 'General'), color: '#5a6278', am: '' },
+  subj: id => STEM.state.subjects.find(s => s.id === (id === 'electricity' ? 'physics' : id)) || { id, name: id === 'all' ? 'All subjects' : (id || 'General'), color: '#5a6278', am: '' },
   // readable text colour on a background colour
   onColor: hex => { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return '#fff'; const n = parseInt(m[1], 16), r = n >> 16, g = n >> 8 & 255, b = n & 255; return (0.299 * r + 0.587 * g + 0.114 * b) > 165 ? '#141a2c' : '#fff'; },
   icon: id => STEM.ICONS[id] || STEM.ICONS.default,
@@ -63,12 +63,37 @@ const ui = STEM.ui = {
   loading: '<p class="empty">Loading…</p>',
 
   // subjects + labs from the database, falling back to the built-in list
+  // Instant first paint: last good copy from this browser, or the built-in list
+  loadCachedSiteData() {
+    const st = STEM.state; let saved = null;
+    try { saved = JSON.parse(localStorage.getItem('branaSiteData') || 'null'); } catch (e) {}
+    st.subjects = saved && saved.subjects && saved.subjects.length ? saved.subjects : STEM.DEFAULT_SUBJECTS.map((s, i) => ({ ...s, position: i, published: true }));
+    st.labs = saved && saved.labs && saved.labs.length ? saved.labs : STEM.SIMS.map((x, i) => ({ id: x.id, subject_id: x.subject, kind: 'builtin', title: x.title, level: x.level, blurb: x.blurb, position: i, published: true }));
+    if (STEM.store.mode === 'demo') return; // demo data is local and instant anyway
+  },
   async loadSiteData() {
-    const st = STEM.state;
-    try { st.subjects = await STEM.store.getSubjects(); } catch (e) { console.warn(e); st.subjects = []; }
-    try { st.labs = await STEM.store.getLabs(); } catch (e) { console.warn(e); st.labs = []; }
+    const st = STEM.state, KEY = 'branaSiteData';
+    // Never wait forever on a slow or broken connection: after 8 s use the last good copy, or the built-in list.
+    const wait = (p, ms = 8000) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+    let saved = null; try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+    let okS = true, okL = true;
+    try { st.subjects = await wait(STEM.store.getSubjects()); } catch (e) { console.warn('subjects:', e); st.subjects = []; okS = false; }
+    try { st.labs = await wait(STEM.store.getLabs()); } catch (e) { console.warn('labs:', e); st.labs = []; okL = false; }
+    if (!okS && saved && saved.subjects && saved.subjects.length) st.subjects = saved.subjects;
+    if (!okL && saved && saved.labs && saved.labs.length) st.labs = saved.labs;
+    // Old databases had "Electricity" as its own subject. It is part of Physics now.
+    if (st.subjects.some(x => x.id === 'electricity')) {
+      const phys = st.subjects.find(x => x.id === 'physics');
+      if (phys) st.subjects = st.subjects.filter(x => x.id !== 'electricity');
+      else st.subjects = st.subjects.map(x => x.id === 'electricity' ? { ...x, id: 'physics', name: 'Physics', am: 'ፊዚክስ' } : x);
+      st.labs = st.labs.map(l => l.subject_id === 'electricity' ? { ...l, subject_id: 'physics' } : l);
+    }
     if (!st.subjects.length) st.subjects = STEM.DEFAULT_SUBJECTS.map((s, i) => ({ ...s, position: i, published: true }));
     if (!st.labs.length) st.labs = STEM.SIMS.map((x, i) => ({ id: x.id, subject_id: x.subject, kind: 'builtin', title: x.title, level: x.level, blurb: x.blurb, position: i, published: true }));
+    // A built-in subject with no labs in the database (e.g. a half-set-up database) still shows its built-in labs
+    const have = new Set(st.labs.map(l => l.subject_id));
+    STEM.SIMS.forEach((x, i) => { if (!have.has(x.subject) && st.subjects.some(s => s.id === x.subject)) st.labs.push({ id: x.id, subject_id: x.subject, kind: 'builtin', title: x.title, level: x.level, blurb: x.blurb, position: 100 + i, published: true }); });
+    if (okS && okL && STEM.store.mode === 'live') { try { localStorage.setItem(KEY, JSON.stringify({ subjects: st.subjects, labs: st.labs })); } catch (e) {} }
   },
   labsOf: (subjectId, includeHidden = false) => STEM.state.labs.filter(l => l.subject_id === subjectId && (includeHidden || l.published)).sort((a, b) => (a.position || 0) - (b.position || 0)),
   // text with line breaks and numbered steps → HTML

@@ -2,7 +2,7 @@
    - Pages and site files: shown at once from the saved copy, while the newest copy is fetched in the background for next time.
    - Fonts, the Python engine and the database library come from versioned links, so the saved copy is used first.
    - Logins, the database, the AI tutor and /api calls are never saved. */
-const VERSION = "8a41bda58d";
+const VERSION = "632d119361";
 const CACHE = 'brana-' + VERSION, CDN = 'brana-cdn-v1';
 const FILES = [
  "/",
@@ -18,6 +18,7 @@ const FILES = [
  "/assets/icons/maskable-192.png",
  "/assets/icons/maskable-512.png",
  "/assets/js/app.js",
+ "/assets/js/brand.js",
  "/assets/js/config.js",
  "/assets/js/core.js",
  "/assets/js/i18n.js",
@@ -26,12 +27,16 @@ const FILES = [
  "/assets/js/pages/about.js",
  "/assets/js/pages/account.js",
  "/assets/js/pages/admin.js",
+ "/assets/js/pages/blog.js",
+ "/assets/js/pages/challenges.js",
  "/assets/js/pages/classes.js",
  "/assets/js/pages/code.js",
  "/assets/js/pages/exams.js",
  "/assets/js/pages/labs.js",
  "/assets/js/pages/learn.js",
+ "/assets/js/pages/library.js",
  "/assets/js/pages/profile.js",
+ "/assets/js/pages/reports.js",
  "/assets/js/pages/setup.js",
  "/assets/js/pages/staff.js",
  "/assets/js/pages/studio.js",
@@ -43,6 +48,7 @@ const FILES = [
  "/assets/js/sims/biology-cell-explorer.js",
  "/assets/js/sims/biology-dissection.js",
  "/assets/js/sims/biology-enzyme.js",
+ "/assets/js/sims/biology-genetics.js",
  "/assets/js/sims/biology-heart.js",
  "/assets/js/sims/biology-membrane-diffusion.js",
  "/assets/js/sims/biology-predator-prey.js",
@@ -52,6 +58,8 @@ const FILES = [
  "/assets/js/sims/chemistry-ph-scale.js",
  "/assets/js/sims/chemistry-reaction-mixer.js",
  "/assets/js/sims/chemistry-titration.js",
+ "/assets/js/sims/math-advanced-calculus.js",
+ "/assets/js/sims/math-applied.js",
  "/assets/js/sims/math-calculus.js",
  "/assets/js/sims/math-dice-probability.js",
  "/assets/js/sims/math-graph-transformer.js",
@@ -62,8 +70,10 @@ const FILES = [
  "/assets/js/sims/physics-circuit-studio.js",
  "/assets/js/sims/physics-forces.js",
  "/assets/js/sims/physics-ohms-law.js",
+ "/assets/js/sims/physics-optics.js",
  "/assets/js/sims/physics-pendulum.js",
  "/assets/js/sims/physics-projectile.js",
+ "/assets/js/sound.js",
  "/assets/js/store.js",
  "/assets/js/ui.js",
  "/content/quizzes.json"

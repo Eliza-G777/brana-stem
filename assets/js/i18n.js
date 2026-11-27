@@ -198,12 +198,45 @@ const ATTRS = ['placeholder', 'aria-label', 'title'];
 let lang = 'en';
 try { lang = localStorage.getItem('dscLang') || 'en'; } catch (e) {}
 
+// Phase 7: menus, labs, reports, challenges, blog, library, branding
+Object.assign(AM, {
+  'Simulations': 'ሲሙሌሽኖች', 'Blog': 'ብሎግ', 'About': 'ስለ እኛ', 'Labs': 'ቤተ ሙከራዎች', 'Subjects': 'የትምህርት ዓይነቶች', 'Project studios': 'የፕሮጀክት ስቱዲዮዎች', 'Community': 'ማህበረሰብ',
+  'Search all labs →': 'ሁሉንም ቤተ ሙከራዎች ፈልግ →', 'Simulation library (PhET and more) →': 'የሲሙሌሽን ቤተ መጽሐፍት (PhET እና ሌሎች) →', 'Simulation library': 'የሲሙሌሽን ቤተ መጽሐፍት', 'Simulation library (PhET and more)': 'የሲሙሌሽን ቤተ መጽሐፍት (PhET እና ሌሎች)',
+  'Lab sounds': 'የቤተ ሙከራ ድምጾች', 'Open here': 'እዚህ ክፈት', 'New tab ↗': 'አዲስ ትር ↗', 'In the labs': 'በቤተ ሙከራዎች ውስጥ',
+  'Optics bench': 'የብርሃን መሞከሪያ', 'Ray optics bench: lenses, mirrors and prisms': 'የብርሃን ጨረር መሞከሪያ፦ ሌንሶች፣ መስታወቶችና ፕሪዝሞች',
+  'Genetics: DNA to protein and Punnett squares': 'ዘረመል፦ ከዲኤንኤ ወደ ፕሮቲን እና የፑኔት ሰንጠረዥ', 'Advanced calculus: integrals, series and slope fields': 'ከፍተኛ ካልኩለስ፦ ኢንቴግራል፣ ሲሪስ እና የተዳፋት መስኮች',
+  'Applied maths: 3D shapes, chance and vectors': 'ተግባራዊ ሒሳብ፦ ባለ 3D ቅርጾች፣ ዕድል እና ቬክተሮች',
+  'Area and volume': 'ስፋትና ይዘት', 'Series': 'ሲሪስ', 'Slope fields': 'የተዳፋት መስኮች', '3D shapes and nets': 'ባለ 3D ቅርጾችና መረቦቻቸው', 'Probability and statistics': 'ዕድልና ስታቲስቲክስ', 'Vectors and waves': 'ቬክተሮችና ሞገዶች',
+  'DNA to protein': 'ከዲኤንኤ ወደ ፕሮቲን', 'Punnett square': 'የፑኔት ሰንጠረዥ', 'Record': 'መዝግብ', 'Check': 'አረጋግጥ', 'Missions': 'ተልዕኮዎች', 'Data log': 'የመረጃ መዝገብ', 'Download CSV': 'CSV አውርድ', 'Copy': 'ቅዳ', 'Clear': 'አጽዳ',
+  '📝 Lab report': '📝 የቤተ ሙከራ ሪፖርት', 'Write up your experiment: hypothesis, snapshots, data and conclusion': 'ሙከራዎን ይጻፉ፦ መላምት፣ ምስሎች፣ መረጃ እና መደምደሚያ',
+  'Title': 'ርዕስ', '1. Hypothesis': '1. መላምት', '2. Method': '2. ዘዴ', '3. Results': '3. ውጤቶች', '4. Conclusion': '4. መደምደሚያ',
+  '📷 Add a snapshot of the lab': '📷 የቤተ ሙከራውን ምስል አክል', '📊 Add my data table': '📊 የመረጃ ሰንጠረዤን አክል', '🖨 Print or save as PDF': '🖨 አትም ወይም PDF አድርገህ አስቀምጥ',
+  'Save to my profile': 'በመገለጫዬ አስቀምጥ', 'Save changes': 'ለውጦቹን አስቀምጥ', 'Show on my shared CV': 'በምጋራው CV ላይ አሳይ', 'Hand in for a challenge': 'ለፈተና አስረክብ', 'Start a new report': 'አዲስ ሪፖርት ጀምር',
+  'My lab reports': 'የቤተ ሙከራ ሪፖርቶቼ', 'Lab reports': 'የቤተ ሙከራ ሪፖርቶች', 'Lab report': 'የቤተ ሙከራ ሪፖርት',
+  'Challenges': 'ፈተናዎች (ቻሌንጆች)', '+ New challenge': '+ አዲስ ቻሌንጅ', 'New lab challenge': 'አዲስ የቤተ ሙከራ ቻሌንጅ', 'Class progress': 'የክፍሉ እድገት', '🖨 Print grade sheet': '🖨 የውጤት ሰንጠረዥ አትም',
+  'Completion': 'የተጠናቀቀ', 'Points': 'ነጥቦች', 'Badges': 'ባጆች', 'My badges': 'ባጆቼ', 'Submit': 'አስገባ', 'Open the lab': 'ቤተ ሙከራውን ክፈት', 'to mark': 'ለመታረም',
+  'Number answer (auto-graded)': 'የቁጥር መልስ (በራሱ የሚታረም)', 'Complete a lab mission (auto-graded)': 'የቤተ ሙከራ ተልዕኮ አጠናቅቅ (በራሱ የሚታረም)', 'Lab report (teacher marks it)': 'የቤተ ሙከራ ሪፖርት (መምህሩ ያርመዋል)',
+  'Write a blog post': 'የብሎግ ጽሑፍ ጻፍ', '✎ Write a post': '✎ ጽሑፍ ጻፍ', 'All posts': 'ሁሉም ጽሑፎች', 'Comments': 'አስተያየቶች', 'Comment': 'አስተያየት ስጥ', 'Like': 'ወደድኩት', 'Liked': 'ተወዷል', 'Post it': 'ለጥፍ', 'Preview': 'ቅድመ እይታ',
+  'Stories, projects and ideas from our students and teachers.': 'ከተማሪዎቻችንና ከመምህራኖቻችን የመጡ ታሪኮች፣ ፕሮጀክቶችና ሐሳቦች።', 'Log in to write': 'ለመጻፍ ይግቡ', 'My blog': 'የእኔ ብሎግ',
+  'Continue with Google (Gmail)': 'በGoogle (Gmail) ይቀጥሉ', 'or': 'ወይም',
+  'Profession or goal': 'ሙያ ወይም ግብ', 'LinkedIn (optional)': 'LinkedIn (ካስፈለገ)', 'Progress file': 'የእድገት ፋይል', 'Download my progress file': 'የእድገት ፋይሌን አውርድ', 'Load a progress file': 'የእድገት ፋይል ጫን', 'Send waiting progress now': 'የሚጠብቀውን እድገት አሁን ላክ',
+  'Site & Branding': 'ድረ ገጽና መለያ', 'Save branding': 'መለያውን አስቀምጥ', 'Platform name (English)': 'የመድረኩ ስም (እንግሊዝኛ)', 'Platform name (Amharic)': 'የመድረኩ ስም (አማርኛ)', 'Tagline (English)': 'መለያ ሐረግ (እንግሊዝኛ)', 'Tagline (Amharic)': 'መለያ ሐረግ (አማርኛ)', 'Brand colour': 'የመለያ ቀለም', 'Certificate issuer': 'ሰርተፊኬት ሰጪ', 'Upload logo': 'አርማ ስቀል',
+  '⇪ Import students (CSV)': '⇪ ተማሪዎችን አስገባ (CSV)', 'Import students from a CSV file': 'ተማሪዎችን ከCSV ፋይል አስገባ', 'Choose a CSV file': 'የCSV ፋይል ምረጥ', 'Download a template': 'ናሙና አውርድ', 'Import': 'አስገባ',
+  'This page is taking longer than usual. The internet may be slow.': 'ይህ ገጽ ከወትሮው በላይ እየዘገየ ነው። ኢንተርኔቱ ቀርፋፋ ሊሆን ይችላል።', 'Try again': 'እንደገና ሞክር', 'Go home': 'ወደ ዋና ገጽ',
+  'No internet right now. The labs still work. Logins, classes, exams and the AI tutor come back when you reconnect.': 'አሁን ኢንተርኔት የለም። ቤተ ሙከራዎቹ ይሰራሉ። መግቢያ፣ ክፍሎች፣ ፈተናዎችና የAI አስጠኚው ሲገናኙ ይመለሳሉ።',
+  'labs work without internet': 'ቤተ ሙከራዎች ያለ ኢንተርኔት ይሰራሉ', 'Shape': 'ቅርጽ', 'Chain (straight or branched)': 'ሰንሰለት (ቀጥ ያለ ወይም ቅርንጫፍ ያለው)', 'Ring (cyclo-)': 'ቀለበት (ሳይክሎ-)', 'Carboxylic acid (–COOH on carbon 1)': 'ካርቦክሲሊክ አሲድ (–COOH በካርቦን 1 ላይ)'
+});
 const NUMERIC = /^[\s\d.,:;%+\-−–×÷=°()]*\d[\s\d.,:;%+\-−–×÷=°()]*(?:[a-zA-ZΩµμ]{1,3}(?:\/[a-zA-Z]{1,3})?[²³]?)?$/; // plain numbers like 20.0 Ω or 9.8 m/s² need no translation
-const tr = s => {
-  const k = s.trim(); if (!k || NUMERIC.test(k)) return null;
+const tr0 = k => {
   if (Object.prototype.hasOwnProperty.call(AM, k)) return AM[k];
   for (const [re, out] of PATTERNS) { const m = re.exec(k); if (m) return out.replace(/\$(\d)/g, (_, i) => AM[m[i]] || m[i]); }
   return null;
+};
+// The admin may rename the site (Admin → Site & Branding): look sentences up with the default name, show them with the new one.
+const tr = s => {
+  const k = s.trim(); if (!k || NUMERIC.test(k)) return null;
+  const r = tr0(STEM.brandKey ? STEM.brandKey(k) : k);
+  return r == null ? null : STEM.brandOut ? STEM.brandOut(r) : r;
 };
 const skip = el => el && el.closest && el.closest(SKIP);
 const doText = n => {

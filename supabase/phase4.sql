@@ -4,6 +4,7 @@
 -- =====================================================================
 
 -- ---------- Electricity becomes part of Physics ----------
+-- Works whether the database has only Electricity, only Physics, or both (e.g. an old setup file was run again).
 do $$ begin
   if exists (select 1 from public.subjects where id = 'electricity') and not exists (select 1 from public.subjects where id = 'physics') then
     update public.subjects set id = 'physics', name = 'Physics', am = 'ፊዚክስ',
@@ -14,10 +15,17 @@ end $$;
 insert into public.subjects (id, name, am, color, description, position) values
   ('physics', 'Physics', 'ፊዚክስ', '#e9a400', 'Electricity and mechanics: build circuits, launch projectiles, swing pendulums and push boxes to discover the laws of motion and energy.', 2)
 on conflict (id) do nothing;
+update public.labs          set subject_id = 'physics' where subject_id = 'electricity';
 update public.exams         set subject_id = 'physics' where subject_id = 'electricity';
 update public.lab_progress  set subject_id = 'physics' where subject_id = 'electricity';
+delete from public.certificates e where e.subject_id = 'electricity'
+  and exists (select 1 from public.certificates p where p.user_id = e.user_id and p.subject_id = 'physics' and p.level = e.level);
 update public.certificates  set subject_id = 'physics' where subject_id = 'electricity';
 update public.courses       set subject_id = 'physics' where subject_id = 'electricity';
+do $$ begin
+  if to_regclass('public.classes') is not null then update public.classes set subject_id = 'physics' where subject_id = 'electricity'; end if;
+end $$;
+delete from public.subjects where id = 'electricity';
 update public.subjects set description = 'Explore the human body, the beating heart and the cell, and watch populations and molecules change.' where id = 'biology' and description like 'Watch populations%';
 update public.subjects set description = 'Mix chemicals, watch reactions happen particle by particle, and balance chemical equations.' where id = 'chemistry' and description like 'Mix chemicals in a virtual beaker%';
 

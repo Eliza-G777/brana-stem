@@ -35,7 +35,7 @@ SIMS.push({ id: 'titration-lab', subject: 'chemistry', position: 0, title: 'Acid
     const g = k => $('.' + k, el);
     let view = 0; kit.views(el, ['Lab bench', 'Particle view'], v => view = v);
     const log = kit.logger(el, ['Base added (mL)', 'pH', 'Indicator colour'], { name: 'titration' });
-    let vb = 0, rate = 0, curve = [], lastLog = -1, unknown = null, overshot = false, slowNear = false, spin = 0, drops = [], seen = {};
+    let ripples = [], lastCol = null, vb = 0, rate = 0, curve = [], lastLog = -1, unknown = null, overshot = false, slowNear = false, spin = 0, drops = [], seen = {};
     const weak = () => g('acid').value === 'w', ca = () => unknown ?? +g('ca').value, veq = () => ca() * VA / CB;
     const ind = () => IND[g('ind').value];
     const colorAt = ph => { const I = ind(), t = clamp((ph - I.lo) / (I.hi - I.lo), 0, 1); return mix(I.a, I.b, t); };
@@ -105,7 +105,10 @@ SIMS.push({ id: 'titration-lab', subject: 'chemistry', position: 0, title: 'Acid
         flask(); c.strokeStyle = T.ink; c.lineWidth = 2; c.stroke();
         c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(fx - 10, fy - 4, 20, 4);
         // drops
-        drops = drops.filter(d => { d.v += 900 * dt; d.y += d.v * dt; const y = top + bh + 24 + d.y; c.fillStyle = 'rgba(120,170,255,.9)'; c.beginPath(); c.arc(bx, y, 3, 0, 7); c.fill(); return y < lvl; });
+        drops = drops.filter(d => { d.v += 900 * dt; d.y += d.v * dt; const y = top + bh + 24 + d.y; c.fillStyle = 'rgba(120,170,255,.9)'; c.beginPath(); c.arc(bx, y, 3, 0, 7); c.fill(); if (y >= lvl) { ripples.push({ x: bx, y: lvl, r: 2, a: 1 }); if (STEM.sound) STEM.sound.play('drip', 90); } return y < lvl; });
+        // ripples where drops land, and a short colour flash that fades as the stirrer mixes it in
+        ripples = ripples.filter(r => { r.r += 60 * dt; r.a -= 1.6 * dt; if (r.a <= 0) return false; c.strokeStyle = `rgba(255,255,255,${r.a * .8})`; c.lineWidth = 1.5; c.beginPath(); c.ellipse(r.x, r.y + 2, r.r, r.r * .3, 0, 0, 7); c.stroke(); if (r.r < 18) { c.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},${Math.min(.9, col[3] + .35) * r.a})`; c.beginPath(); c.ellipse(r.x, r.y + 10, r.r * 1.4, 8, 0, 0, 7); c.fill(); } return true; });
+        { const cn = colName(ph); if (lastCol && cn !== lastCol && STEM.sound) STEM.sound.play('ding', 600); lastCol = cn; }
         // stirrer
         c.fillStyle = T.ink; c.fillRect(fx - fw / 2 - 10, fy + fh + 2, fw + 20, 16); c.fillStyle = '#2c9a59'; c.beginPath(); c.arc(fx + fw / 2 - 2, fy + fh + 10, 3, 0, 7); c.fill();
         c.save(); c.translate(fx, fy + fh - 6); c.rotate(spin); c.fillStyle = '#fff'; c.fillRect(-12, -2.5, 24, 5); c.restore();

@@ -187,7 +187,7 @@ insert into public.app_settings (key, value) values ('ai_models', '[
 do $seed$ begin
 if not exists (select 1 from public.courses where id = '00000000-0000-4000-8000-000000000001') then
 insert into public.courses (id, title, subject_id, grade, description, color, published, position) values
-  ('00000000-0000-4000-8000-000000000001', 'Electricity basics', 'electricity', 'Grade 9–10',
+  ('00000000-0000-4000-8000-000000000001', 'Electricity basics', 'physics', 'Grade 9–10',
    'Current, voltage and resistance in four short lessons, with simulations, a hands-on task and a short exam.', '#e9a400', true, 1);
 
 insert into public.lessons (id, course_id, position, title, body, lab_id, minutes) values

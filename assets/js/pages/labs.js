@@ -33,7 +33,7 @@ const Tracker = STEM.tracker = {
       if (t.secs < 1 && t.inter < 1) continue;
       const secs = Math.min(t.secs, 60), inter = t.inter; t.secs -= secs; t.inter = 0;
       try { const row = await store().trackLab(id, t.lab.subject_id, t.lab.kind, secs, inter); if (this.onUpdate) this.onUpdate(row); }
-      catch (e) { console.warn('progress not saved', e); }
+      catch (e) { console.warn('progress not saved, kept for later', e); if (STEM.offline) STEM.offline.queue({ lab: id, subject: t.lab.subject_id, kind: t.lab.kind, secs, inter }); }
     }
   },
   stop() {
@@ -56,7 +56,7 @@ STEM.renderHomeLabs = (progress = []) => {
       ${STEM.state.user ? `<div class="labprog">${ui.bar(c, labs.length, s.color)}<small>${c} of ${labs.length} labs completed</small></div>` : `<div class="labgo">${labs.length} labs →</div>`}</a>`;
   }).join('');
   const pub = STEM.state.labs.filter(l => l.published && STEM.state.subjects.some(s => s.id === l.subject_id && s.published !== false));
-  const hs = $('#heroStats'); if (hs) hs.innerHTML = `<div><b>${pub.length}</b><span>interactive labs</span></div><div><b>${STEM.state.subjects.filter(s => s.published !== false).length}</b><span>subjects</span></div><div><b>${STEM.STUDIOS.filter(x => pub.some(l => l.id === x.id)).length}</b><span>project studios</span></div><div><b>Offline</b><span>works without internet</span></div>`;
+  const hs = $('#heroStats'); if (hs) hs.innerHTML = `<div><b>${pub.length}</b><span>interactive labs</span></div><div><b>${STEM.state.subjects.filter(s => s.published !== false).length}</b><span>subjects</span></div><div><b>${STEM.STUDIOS.filter(x => pub.some(l => l.id === x.id)).length}</b><span>project studios</span></div><div><b>✓</b><span>labs work without internet</span></div>`;
   const sc = $('#studioCards'); if (sc) { const st = STEM.STUDIOS.map(x => ({ ...x, lab: pub.find(l => l.id === x.id) })).filter(x => x.lab);
     sc.closest('.band').hidden = !st.length;
     sc.innerHTML = st.map(x => { const col = subj(x.lab.subject_id).color; return `<a class="studio" href="#${E(x.id)}" style="--c:${E(col)}"><span class="sic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${x.icon}"/></svg></span><span class="tagline">${E(x.tag)}</span><b>${E(x.lab.title)}</b><small>${E(x.lab.blurb)}</small></a>`; }).join(''); }
@@ -157,6 +157,7 @@ STEM.pages.push({
       catch (e) { ui.toast(ui.err(e), 'bad'); }
     });
     wireQuiz(el, s.id);
+    if (STEM.reports) el.querySelectorAll('article.sim[id]').forEach(a => { const lab = labs.find(l => l.id === a.id); if (lab && lab.kind !== 'code') STEM.reports.attach(a, lab); });
     STEM.stars.fill(el);
     Tracker.onUpdate = row => { const a = el.querySelector('#' + CSS.escape(row.lab_id) + ' .pbadge'); if (a) a.innerHTML = row.completed ? '<span class="badge ok">✓ Completed</span>' : `<span class="badge">In progress · ${ui.fmtDur(row.seconds)}</span>`; };
     Tracker.start([...el.querySelectorAll('article.sim[id]')]);

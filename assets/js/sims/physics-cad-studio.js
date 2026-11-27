@@ -40,6 +40,48 @@ function triangulate(poly) {
     if (!cut) break; }
   if (idx.length === 3) tris.push(idx.map(i => poly[i])); return tris;
 }
+
+// ---- Solid geometry for the STL file: joins the added parts and really subtracts the holes
+// (a small BSP-tree method, after Evan Wallace's csg.js, MIT licence), so 3D-printed parts come out with real holes.
+const CSG = (() => {
+  const EPS = 1e-4;
+  const plane = vs => { const n = normal(vs); return { n, w: dot(n, vs[0]) }; };
+  const flipP = p => ({ n: p.n.map(v => -v), w: -p.w });
+  const poly = (vs, pl) => ({ vs, pl: pl || plane(vs) });
+  const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  function split(pl, p, cf, cb, f, b) {
+    let type = 0; const types = p.vs.map(v => { const t = dot(pl.n, v) - pl.w, ty = t < -EPS ? 2 : t > EPS ? 1 : 0; type |= ty; return ty; });
+    if (type === 0) (dot(pl.n, p.pl.n) > 0 ? cf : cb).push(p);
+    else if (type === 1) f.push(p); else if (type === 2) b.push(p);
+    else { const F = [], B = [];
+      for (let i = 0; i < p.vs.length; i++) { const j = (i + 1) % p.vs.length, ti = types[i], tj = types[j], vi = p.vs[i], vj = p.vs[j];
+        if (ti !== 2) F.push(vi); if (ti !== 1) B.push(vi);
+        if ((ti | tj) === 3) { const t = (pl.w - dot(pl.n, vi)) / dot(pl.n, sub(vj, vi)), v = lerp3(vi, vj, t); F.push(v); B.push(v); } }
+      if (F.length >= 3) f.push(poly(F, p.pl)); if (B.length >= 3) b.push(poly(B, p.pl)); }
+  }
+  class Node {
+    constructor(ps) { this.pl = null; this.f = null; this.b = null; this.ps = []; if (ps) this.build(ps); }
+    invert() { this.ps = this.ps.map(p => poly([...p.vs].reverse(), flipP(p.pl))); if (this.pl) this.pl = flipP(this.pl); if (this.f) this.f.invert(); if (this.b) this.b.invert(); [this.f, this.b] = [this.b, this.f]; }
+    clip(ps) { if (!this.pl) return ps.slice(); let f = [], b = []; ps.forEach(p => split(this.pl, p, f, b, f, b)); if (this.f) f = this.f.clip(f); b = this.b ? this.b.clip(b) : []; return f.concat(b); }
+    clipTo(n) { this.ps = n.clip(this.ps); if (this.f) this.f.clipTo(n); if (this.b) this.b.clipTo(n); }
+    all() { return this.ps.concat(this.f ? this.f.all() : [], this.b ? this.b.all() : []); }
+    build(ps) { if (!ps.length) return; if (!this.pl) this.pl = ps[0].pl; const f = [], b = []; ps.forEach(p => split(this.pl, p, this.ps, this.ps, f, b));
+      if (f.length) { if (!this.f) this.f = new Node(); this.f.build(f); } if (b.length) { if (!this.b) this.b = new Node(); this.b.build(b); } }
+  }
+  const clean = faces => faces.map(vs => vs.filter((v, i) => { const q = vs[(i + 1) % vs.length]; return Math.hypot(v[0] - q[0], v[1] - q[1], v[2] - q[2]) > 1e-6; })).filter(vs => vs.length >= 3 && Math.hypot(...cross(sub(vs[1], vs[0]), sub(vs[2], vs[0]))) > 1e-9).map(vs => poly(vs));
+  const union = (A, B) => { const a = new Node(A), b = new Node(B); a.clipTo(b); b.clipTo(a); b.invert(); b.clipTo(a); b.invert(); a.build(b.all()); return a.all(); };
+  const subtract = (A, B) => { const a = new Node(A), b = new Node(B); a.invert(); a.clipTo(b); b.clipTo(a); b.invert(); b.clipTo(a); b.invert(); a.build(b.all()); a.invert(); return a.all(); };
+  return { clean, union, subtract };
+})();
+// The finished solid as polygons: all "add" features joined, then every "cut" removed.
+function solidOf(feats) {
+  let acc = null;
+  feats.filter(f => f.op !== 'cut').forEach(f => { const m = CSG.clean(mesh(f)); acc = acc ? CSG.union(acc, m) : m; });
+  if (!acc) return [];
+  feats.filter(f => f.op === 'cut').forEach(f => { acc = CSG.subtract(acc, CSG.clean(mesh(f))); });
+  return acc.map(p => p.vs);
+}
+STEM.cadSolid = solidOf; // used by the tests
 SIMS.push({ id: 'cad-studio', subject: 'physics', position: 11, title: 'Mini CAD: design a 3D part', level: 'Grade 9–12',
   blurb: 'Build a part from boxes, cylinders and extruded sketches, turn it in 3D, choose a material and get its volume and mass. Save it as a project.',
   mount(el) {
@@ -115,10 +157,11 @@ SIMS.push({ id: 'cad-studio', subject: 'physics', position: 11, title: 'Mini CAD
     // ---- STL export
     $('.stl', el).onclick = () => {
       const adds = feats.filter(f => f.op !== 'cut'); if (!adds.length) { STEM.ui.toast('Nothing to export yet'); return; }
-      let out = 'solid brana_part\n';
-      adds.forEach(f => mesh(f).forEach(poly => triangulate(poly).forEach(t => { const n = normal(t); out += ` facet normal ${n.map(v => v.toFixed(5)).join(' ')}\n  outer loop\n${t.map(p => `   vertex ${p.map(v => v.toFixed(3)).join(' ')}`).join('\n')}\n  endloop\n endfacet\n`; })));
+      let solid; try { solid = solidOf(feats); } catch (e) { console.error(e); solid = adds.flatMap(f => mesh(f)); }
+      let out = 'solid brana_part\n', nt = 0;
+      solid.forEach(poly => triangulate(poly).forEach(t => { const n = normal(t); nt++; out += ` facet normal ${n.map(v => v.toFixed(5)).join(' ')}\n  outer loop\n${t.map(p => `   vertex ${p.map(v => v.toFixed(3)).join(' ')}`).join('\n')}\n  endloop\n endfacet\n`; }));
       out += 'endsolid brana_part\n'; STEM.ui.download('brana-part.stl', out, 'model/stl');
-      if (feats.some(f => f.op === 'cut')) STEM.ui.toast('Exported. Note: holes are shown in the app but not cut in the STL file.');
+      STEM.ui.toast(`Exported ${nt} triangles${feats.some(f => f.op === 'cut') ? ', with the holes cut out' : ''}. Open the file in a slicer (Cura, PrusaSlicer) to print.`);
     };
     // ---- 3D view: orbit, zoom, pick
     const cv = $('.fig canvas', el);

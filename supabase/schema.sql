@@ -378,7 +378,7 @@ grant execute on function public.verify_certificate(text) to anon, authenticated
 -- =====================================================================
 insert into public.subjects (id, name, am, color, description, position) values
   ('chemistry',   'Chemistry',   'ኬሚስትሪ',  '#e5483a', 'Mix chemicals in a virtual beaker, watch what forms, and read the balanced equation.', 1),
-  ('electricity', 'Electricity', 'ኤሌክትሪክ', '#e9a400', 'Build circuits, change voltage and resistance, and see current flow.', 2),
+  ('physics',     'Physics',     'ፊዚክስ',    '#e9a400', 'Electricity and mechanics: build circuits, launch projectiles, swing pendulums and push boxes to discover the laws of motion and energy.', 2),
   ('biology',     'Biology',     'ባዮሎጂ',    '#2c9a59', 'Watch populations rise and fall, and molecules move across a cell membrane.', 3),
   ('math',        'Mathematics', 'ሂሳብ',     '#3d6fe6', 'Move graphs with sliders, spin the unit circle, and test probability with dice.', 4)
 on conflict (id) do nothing;
@@ -386,8 +386,8 @@ on conflict (id) do nothing;
 insert into public.labs (id, subject_id, kind, title, level, blurb, position) values
   ('reaction-mixer',     'chemistry',   'builtin', 'Reaction mixer', 'Grade 9–10', 'Choose two chemicals, mix them, and see what happens and why.', 1),
   ('ph-scale',           'chemistry',   'builtin', 'pH and indicators', 'Grade 9', 'Test everyday substances with universal indicator and see how acidic or alkaline they are.', 2),
-  ('circuit-builder',    'electricity', 'builtin', 'Circuit builder: series and parallel', 'Grade 9–10', 'Change the battery and two bulbs, then compare series and parallel circuits using Ohm’s law (V = I × R).', 1),
-  ('ohms-law',           'electricity', 'builtin', 'Ohm’s law lab', 'Grade 9', 'Take readings like a real experiment and plot current against voltage to find resistance.', 2),
+  ('circuit-builder',    'physics',     'builtin', 'Circuit builder: series and parallel', 'Grade 9–10', 'Change the battery and two bulbs, then compare series and parallel circuits using Ohm’s law (V = I × R).', 1),
+  ('ohms-law',           'physics',     'builtin', 'Ohm’s law lab', 'Grade 9', 'Take readings like a real experiment and plot current against voltage to find resistance.', 2),
   ('predator-prey',      'biology',     'builtin', 'Predators and prey', 'Grade 10–11', 'Antelope eat grass and lions eat antelope. Change the rates and watch both populations rise and fall in cycles.', 1),
   ('membrane-diffusion', 'biology',     'builtin', 'Diffusion through a cell membrane', 'Grade 9–10', 'Small molecules slip through the pores of a membrane; big ones are blocked. Change pore size and temperature.', 2),
   ('graph-transformer',  'math',        'builtin', 'Graph transformer', 'Grade 9–12', 'Pick a function and stretch, squash and shift it with sliders: y = a·f(b(x − h)) + k.', 1),
@@ -397,7 +397,7 @@ on conflict (id) do nothing;
 
 -- Examples of the two other lab kinds the admin can add: an embedded outside simulation and a hands-on guide.
 insert into public.labs (id, subject_id, kind, title, level, blurb, instructions, embed_url, position) values
-  ('phet-circuit-kit', 'electricity', 'embed', 'Circuit construction kit (PhET)', 'Grade 9–12',
+  ('phet-circuit-kit', 'physics', 'embed', 'Circuit construction kit (PhET)', 'Grade 9–12',
    'Build any circuit you like with wires, batteries, bulbs and switches. A free simulation from the University of Colorado.',
    'Build a circuit with one battery and two bulbs in series. Then rebuild it in parallel. Which bulbs are brighter, and why?',
    'https://phet.colorado.edu/sims/html/circuit-construction-kit-dc/latest/circuit-construction-kit-dc_en.html', 3),

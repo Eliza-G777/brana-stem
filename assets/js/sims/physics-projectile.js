@@ -20,7 +20,7 @@ SIMS.push({ id: 'projectile-motion', subject: 'physics', title: 'Projectile rang
     let world = 'earth', view = 0; kit.views(el, ['Range view', 'Vectors and energy'], v => view = v);
     el.querySelectorAll('.presets button').forEach(b => b.onclick = () => { world = b.dataset.w; el.querySelectorAll('.presets button').forEach(x => { x.classList.toggle('y', x === b); x.classList.toggle('ghost', x !== b); }); });
     const log = kit.logger(el, ['Angle (°)', 'Speed (m/s)', 'Planet', 'g (m/s²)', 'Mass (kg)', 'Air', 'Max height (m)', 'Range (m)', 'Flight time (s)', 'Target hit'], { name: 'projectile-shots' });
-    let trails = [], ball = null, last = null, hits = 0, flags = {};
+    let dust = [], puffT = 0, trails = [], ball = null, last = null, hits = 0, flags = {};
     const radius = m => Math.cbrt(3 * m / (4 * Math.PI * 7800)); // iron ball
     const kdrag = (m, W) => $('.drag', el).checked ? 0.5 * W.rho * 0.47 * Math.PI * radius(m) ** 2 / m : 0;
     const mis = kit.missions(el, [
@@ -32,7 +32,7 @@ SIMS.push({ id: 'projectile-motion', subject: 'physics', title: 'Projectile rang
       if (ball) return;
       const a = g('ang') * Math.PI / 180, v = g('spd'), W = WORLDS[world];
       ball = { x: 0, y: 0, vx: v * Math.cos(a), vy: v * Math.sin(a), t: 0, maxH: 0, pts: [[0, 0]], col: COLORS[trails.length % COLORS.length], ang: g('ang'), v, world, m: g('ms'), k: kdrag(g('ms'), W), air: $('.drag', el).checked, target: g('tg') };
-      STEM.markTried('projectile-motion');
+      STEM.markTried('projectile-motion'); puffT = .35; if (STEM.sound) STEM.sound.play('whoosh');
     };
     $('.lg', el).onclick = () => { if (!last) { STEM.ui.toast('Fire a shot first'); return; } const L = last; log.add([L.ang, L.v.toFixed(1), WORLDS[L.world].name, WORLDS[L.world].g, L.m, L.air ? 'on' : 'off', L.maxH.toFixed(1), L.R.toFixed(1), L.t.toFixed(2), L.hit ? 'yes' : 'no']); };
     $('.clr', el).onclick = () => { trails = []; };
@@ -52,6 +52,8 @@ SIMS.push({ id: 'projectile-motion', subject: 'physics', title: 'Projectile rang
           if (ball.y < 0 && ball.t > 0.001 || ball.t > 200) {
             const R = ball.x, hit = Math.abs(R - ball.target) <= 2; ball.pts.push([R, 0]);
             last = { ...ball, R, hit }; trails.push({ pts: ball.pts, col: ball.col, R, ang: ball.ang });
+            for (let k = 0; k < 16; k++) { const a = Math.PI * (0.1 + 0.8 * Math.random()); dust.push({ x: R, y: 0, vx: Math.cos(a) * (2 + Math.random() * 6), vy: Math.sin(a) * (2 + Math.random() * 6), t: 0 }); }
+            if (STEM.sound) STEM.sound.play(hit ? 'ding' : 'thud');
             if (hit) { hits++; if (ball.world === 'earth' && !ball.air && ball.ang === 45 && ball.target === 75) flags.e45 = 1; if (ball.world === 'mars' && ball.target === 75) flags.mars = 1; if (ball.air && ball.world === 'earth') flags.air = 1; }
             const off = R - ball.target;
             $('.msg', el).innerHTML = hit ? `<p class="eq">🎯 Hit! Landed at ${R.toFixed(1)} m</p><p>Flight time ${ball.t.toFixed(2)} s, highest point ${ball.maxH.toFixed(1)} m. Press “Log shot” to keep it.</p>`
@@ -80,6 +82,10 @@ SIMS.push({ id: 'projectile-motion', subject: 'physics', title: 'Projectile rang
       c.fillStyle = '#1f2937'; c.beginPath(); c.arc(X(0), B - 4, 11, 0, 7); c.fill();
       // trails
       trails.forEach(t => { c.strokeStyle = t.col; c.lineWidth = 2.2; c.globalAlpha = .85; c.beginPath(); t.pts.forEach((p, i) => i ? c.lineTo(X(p[0]), Y(p[1])) : c.moveTo(X(p[0]), Y(p[1]))); c.stroke(); c.globalAlpha = 1; });
+      // strobe dots along each path (like a long-exposure photo), the launch puff and landing dust
+      trails.concat(ball ? [{ pts: ball.pts, col: ball.col }] : []).forEach(t => { c.fillStyle = t.col; const step = Math.max(4, Math.floor(t.pts.length / 18)); for (let i = 0; i < t.pts.length; i += step) { c.globalAlpha = .55; c.beginPath(); c.arc(X(t.pts[i][0]), Y(t.pts[i][1]), 3, 0, 7); c.fill(); } c.globalAlpha = 1; });
+      if (puffT > 0) { puffT -= dt; const k = 1 - puffT / .35; c.fillStyle = `rgba(160,160,170,${.5 * (1 - k)})`; for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(X(0) + 14 + i * 7 * k * 2, B - 14 - i * 5 * k, 6 + 14 * k, 0, 7); c.fill(); } }
+      dust = dust.filter(d => { d.t += dt; if (d.t > 1) return false; d.vy -= 9.8 * dt; d.x += d.vx * dt; d.y = Math.max(0, d.y + d.vy * dt); c.fillStyle = `rgba(150,120,80,${.7 * (1 - d.t)})`; c.beginPath(); c.arc(X(d.x), Y(d.y), 2.5 + 3 * d.t, 0, 7); c.fill(); return true; });
       if (ball) {
         c.strokeStyle = ball.col; c.lineWidth = 2.5; c.beginPath(); ball.pts.forEach((p, i) => i ? c.lineTo(X(p[0]), Y(p[1])) : c.moveTo(X(p[0]), Y(p[1]))); c.stroke();
         const bx = X(ball.x), by = Y(Math.max(0, ball.y)); c.fillStyle = '#111827'; c.beginPath(); c.arc(bx, by, 6 + ball.m / 5, 0, 7); c.fill();

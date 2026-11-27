@@ -15,14 +15,16 @@ STEM.pages.push({
     const me = STEM.state.user;
     el.innerHTML = ui.band('My profile', 'Your STEM CV: what you can do, what you have made and the certificates you have earned. Share it with a link or print it.') + `<div class="band"><div class="wrap">${ui.loading}</div></div>`;
     const wrap = el.querySelector('.band:last-child .wrap');
-    let cv = null, projects = [];
-    try { [cv, projects] = await Promise.all([store().myCV(), store().listProjects().catch(() => [])]); }
+    let cv = null, projects = [], badges = [], reports = [];
+    try { [cv, projects, badges, reports] = await Promise.all([store().myCV(), store().listProjects().catch(() => []), store().myBadges().catch(() => []), store().listReports().catch(() => [])]); }
     catch (e) { wrap.innerHTML = `<p class="empty">${E(ui.err(e))}. If you are the admin: run the Phase 6 database update (supabase/phase6.sql).</p>`; return; }
     cv = cv || { headline: '', bio: '', photo: '', skills: [], interests: '', links: [], is_public: false };
     let photo = cv.photo || '';
     const links = (cv.links || []).concat([{}, {}, {}]).slice(0, Math.max(3, (cv.links || []).length));
     wrap.innerHTML = `<div class="profgrid"><form class="card stackform cvform">
         <div class="photorow"><span class="phprev"></span><div class="row"><button type="button" class="btn ghost sm pick">Choose a photo</button><button type="button" class="btn ghost sm nopic">Remove</button></div></div>
+        <div class="grid2"><label>Profession or goal<input name="profession" maxlength="80" placeholder="e.g. Student · future civil engineer" value="${E(cv.profession || '')}"></label>
+          <label>LinkedIn (optional)<input name="linkedin" type="url" maxlength="200" placeholder="https://www.linkedin.com/in/your-name" value="${E(cv.linkedin || '')}"></label></div>
         <label>Headline (one line about you)<input name="headline" maxlength="120" placeholder="e.g. Future electrical engineer who loves coding" value="${E(cv.headline)}"></label>
         <label>About me<textarea name="bio" rows="5" maxlength="1500" placeholder="What do you enjoy in STEM? What do you want to study or build?">${E(cv.bio)}</textarea></label>
         <label>Skills (separate with commas)<input name="skills" maxlength="400" placeholder="e.g. Python, circuits, 3D design, teamwork" value="${E((cv.skills || []).join(', '))}"></label>
@@ -33,7 +35,12 @@ STEM.pages.push({
         <div class="row"><button class="btn y">Save profile</button><a class="btn ghost" href="#u-${E(me.username)}">View my CV</a><button type="button" class="btn ghost share">Copy share link</button></div><p class="formmsg" aria-live="polite"></p></form>
       <div class="card"><h3>My projects</h3><p class="note">Make projects in the studios: Circuit designer, Mini CAD, Hydrocarbon builder, Virtual dissection and Calculus solver. Tick a project to show it on your CV.</p>
         ${projects.length ? `<ul class="plist projlist">${projects.map(p => `<li><span><b>${E(p.title)}</b> <small class="muted">${E((KIND[p.kind] || KIND.other)[0])} · ${ui.fmtDate(p.updated_at)}</small></span><label class="check"><input type="checkbox" class="ppub" data-id="${E(p.id)}" ${p.is_public ? 'checked' : ''}> On my CV</label><a class="btn ghost sm" href="#project-${E(p.id)}">Open</a></li>`).join('')}</ul>`
-          : `<p class="empty">No projects yet.</p><div class="row">${STEM.STUDIOS.map(s => { const l = STEM.state.labs.find(x => x.id === s.id); return l ? `<a class="btn ghost sm" href="#${E(s.id)}">${E(l.title.split(':')[0])}</a>` : ''; }).join('')}</div>`}</div></div>`;
+          : `<p class="empty">No projects yet.</p><div class="row">${STEM.STUDIOS.map(s => { const l = STEM.state.labs.find(x => x.id === s.id); return l ? `<a class="btn ghost sm" href="#${E(s.id)}">${E(l.title.split(':')[0])}</a>` : ''; }).join('')}</div>`}</div>
+      <div class="card"><h3>My badges</h3>${badges.length ? `<div class="badgerow">${badges.map(b => `<span class="badgechip">🏅 ${E(b.name)}</span>`).join('')}</div>` : '<p class="note">Pass your teachers’ lab challenges (in your class → Challenges) to earn badges. They show on your CV.</p>'}</div>
+      <div class="card"><h3>My lab reports</h3>${reports.length ? `<ul class="plist">${reports.slice(0, 6).map(r => `<li><a href="#report-${E(r.id)}">${E(r.title || 'Lab report')}</a> <small class="muted">${r.shared ? 'on my CV' : 'private'}</small></li>`).join('')}</ul><a href="#reports">All my reports →</a>` : '<p class="note">Open any lab and use the “📝 Lab report” drawer under it.</p>'}
+        <p><a class="btn ghost sm" href="#blog-${E(me.username)}">My blog</a> <a class="btn ghost sm" href="#write">Write a blog post</a></p></div>
+      ${STEM.offline ? STEM.offline.card() : ''}</div>`;
+    if (STEM.offline) STEM.offline.wire(el);
     const prev = el.querySelector('.phprev'), show = () => { prev.style.backgroundImage = photo ? `url('${photo}')` : ''; prev.textContent = photo ? '' : initials(me.full_name); };
     show();
     el.querySelector('.pick').onclick = async () => { try { const d = await STEM.pickImage(320); if (d) { photo = d; show(); } } catch (e) { ui.toast(ui.err(e), 'bad'); } };
@@ -42,7 +49,8 @@ STEM.pages.push({
     const f = el.querySelector('.cvform'), msg = f.querySelector('.formmsg');
     f.onsubmit = async e => { e.preventDefault();
       const ls = [...el.querySelectorAll('.linkrows .grid2')].map(r => ({ label: r.querySelector('.ll').value.trim(), url: r.querySelector('.lu').value.trim() })).filter(l => /^https?:\/\//i.test(l.url)).slice(0, 6);
-      const data = { headline: f.headline.value.trim(), bio: f.bio.value.trim(), photo, skills: f.skills.value.split(',').map(s => s.trim()).filter(Boolean).slice(0, 20), interests: f.interests.value.trim(), links: ls, is_public: f.pub.checked };
+      const li = f.linkedin.value.trim(); if (li && !/^https:\/\/([a-z]+\.)?linkedin\.com\//i.test(li)) { msg.textContent = 'The LinkedIn link must start with https://www.linkedin.com/'; return; }
+      const data = { profession: f.profession.value.trim(), linkedin: li, headline: f.headline.value.trim(), bio: f.bio.value.trim(), photo, skills: f.skills.value.split(',').map(s => s.trim()).filter(Boolean).slice(0, 20), interests: f.interests.value.trim(), links: ls, is_public: f.pub.checked };
       msg.textContent = 'Saving…'; try { await store().saveCV(data); msg.textContent = ''; ui.toast(data.is_public ? 'Saved. Your CV is public: copy the link to share it.' : 'Saved'); } catch (er) { msg.textContent = ui.err(er); } };
     el.querySelectorAll('.ppub').forEach(cb => cb.onchange = async () => { const p = projects.find(x => x.id === cb.dataset.id); try { await store().saveProject({ id: p.id, kind: p.kind, title: p.title, notes: p.notes, is_public: cb.checked }); ui.toast(cb.checked ? 'Shown on your CV' : 'Hidden from your CV'); } catch (e) { ui.toast(ui.err(e), 'bad'); cb.checked = !cb.checked; } });
   }
@@ -61,17 +69,19 @@ STEM.pages.push({
     wrap.innerHTML = `<div class="cvbar noprint">${mine ? `<span class="badge ${d.is_public ? 'ok' : 'soft'}">${d.is_public ? 'Public: anyone with the link can see it' : 'Private: only you and your teachers can see it'}</span><a class="btn ghost sm" href="#profile">Edit</a>` : ''}<button class="btn ghost sm cp">Copy link</button><button class="btn y sm pr">Print or save as PDF</button></div>
       <article class="cvpage">
         <header class="cvhead">${d.photo ? `<span class="cvph" style="background-image:url('${E(d.photo)}')"></span>` : `<span class="cvph">${E(initials(d.full_name))}</span>`}
-          <div><h1>${E(d.full_name)}</h1>${d.headline ? `<p class="cvhl">${E(d.headline)}</p>` : ''}<p class="cvmeta">${d.role === 'student' ? 'Student' : d.role === 'teacher' || d.role === 'admin' ? 'Teacher' : ''}${d.grade ? ' · ' + E(d.grade) : ''} · Brana STEM, Dangila General Secondary School · member since ${new Date(d.member_since).getFullYear()}</p></div>
+          <div><h1>${E(d.full_name)}</h1>${d.profession ? `<p class="cvprof">${E(d.profession)}</p>` : ''}${d.headline ? `<p class="cvhl">${E(d.headline)}</p>` : ''}<p class="cvmeta">${d.role === 'student' ? 'Student' : d.role === 'teacher' || d.role === 'admin' ? 'Teacher' : ''}${d.grade ? ' · ' + E(d.grade) : ''} · Brana STEM, Dangila General Secondary School · member since ${new Date(d.member_since).getFullYear()}</p></div>
           <svg class="cvlogo" viewBox="0 0 40 40" aria-hidden="true"><use href="#logoMark"/></svg></header>
-        <div class="cvnums"><div><b>${d.labs_completed}</b><span>labs completed</span></div><div><b>${d.exams_passed}</b><span>exams passed</span></div><div><b>${certs.length}</b><span>certificates</span></div><div><b>${projects.length}</b><span>projects</span></div></div>
+        <div class="cvnums"><div><b>${d.labs_completed}</b><span>labs completed</span></div><div><b>${d.exams_passed}</b><span>exams passed</span></div><div><b>${certs.length}</b><span>certificates</span></div><div><b>${projects.length}</b><span>projects</span></div>${(d.badges || []).length ? `<div><b>${d.badges.length}</b><span>badges</span></div>` : ''}</div>
         <div class="cvcols"><div>
           ${d.bio ? `<section><h2>About</h2>${ui.richText(d.bio)}</section>` : ''}
+          ${(d.reports || []).length ? `<section><h2>Lab reports</h2>${d.reports.map(r => `<div class="cvproj"><b><a href="#report-${E(r.id)}">${E(r.title)}</a></b><small>${E((STEM.state.labs.find(l => l.id === r.lab_id) || {}).title || '')} · ${ui.fmtDate(String(r.updated_at).slice(0, 10))}</small></div>`).join('')}</section>` : ''}
           ${projects.length ? `<section><h2>Projects</h2>${projects.map(p => `<div class="cvproj"><b><a href="#project-${E(p.id)}">${E(p.title)}</a></b><small>${E((KIND[p.kind] || KIND.other)[0])} · ${ui.fmtDate(p.updated_at)}</small>${p.notes ? `<p>${E(p.notes)}</p>` : ''}</div>`).join('')}</section>` : ''}
         </div><div>
+          ${(d.badges || []).length ? `<section><h2>Badges</h2><div class="badgerow">${d.badges.map(b => `<span class="badgechip">🏅 ${E(b.name)}</span>`).join('')}</div></section>` : ''}
           ${(d.skills || []).length ? `<section><h2>Skills</h2><div class="cvchips">${d.skills.map(s => `<span>${E(s)}</span>`).join('')}</div></section>` : ''}
           ${d.interests ? `<section><h2>Interests</h2><p>${E(d.interests)}</p></section>` : ''}
           ${certs.length ? `<section><h2>Certificates</h2><ul class="cvcerts">${certs.map(c => `<li><span class="lvlchip" style="--lc:${ui.levelColor(c.subject_id, c.level)}">${E(ui.levelName(c.subject_id, c.level))}</span> ${E(S(c.subject_id))}<small>${ui.fmtDate(c.issued_at)} · <a href="#verify-${E(c.code)}">${E(c.code)}</a></small></li>`).join('')}</ul></section>` : ''}
-          ${(d.links || []).length ? `<section><h2>Links</h2><ul class="cvlinks">${d.links.map(l => `<li><a href="${E(l.url)}" target="_blank" rel="noopener nofollow">${E(l.label || l.url)}</a></li>`).join('')}</ul></section>` : ''}
+          ${(d.links || []).length || d.linkedin || d.blog ? `<section><h2>Links</h2><ul class="cvlinks">${d.linkedin ? `<li><a href="${E(d.linkedin)}" target="_blank" rel="noopener nofollow">LinkedIn</a></li>` : ''}${d.blog ? `<li><a href="#blog-${E(d.username)}">Blog (${d.blog} post${d.blog === 1 ? '' : 's'})</a></li>` : ''}${(d.links || []).map(l => `<li><a href="${E(l.url)}" target="_blank" rel="noopener nofollow">${E(l.label || l.url)}</a></li>`).join('')}</ul></section>` : ''}
         </div></div>
         <div class="cvfoot">Brana STEM · Dangila General Secondary School · ${E(link(d.username))}</div>
       </article>`;

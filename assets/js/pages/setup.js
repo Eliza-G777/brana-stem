@@ -31,6 +31,7 @@ STEM.pages.push({
       items.push(row(h.phase3, 'Phase 3 tables: courses and assignments (phase3.sql)', 'Run supabase/phase3.sql in the SQL Editor (after phase2.sql).'));
       if ('phase4' in h) items.push(row(h.phase4, 'Phase 4 tables: classes (phase4.sql)', 'Run supabase/phase4.sql in the SQL Editor, or run ALL_IN_ONE.sql again.'));
       if ('phase5' in h) items.push(row(h.phase5, 'Phase 5 tables: ratings, likes, teacher sign-up (phase5.sql)', 'Run supabase/phase5.sql in the SQL Editor, then permissions.sql. Or run ALL_IN_ONE.sql again (safe).'));
+      if ('phase7' in h) items.push(row(h.phase7, 'Phase 7 tables: lab reports, challenges, badges and blog (phase7.sql)', 'Run supabase/ALL_IN_ONE.sql again in the SQL Editor (safe, it keeps your data).'));
       if ('phase6' in h) items.push(row(h.phase6, 'Phase 6 tables: team, projects and student CVs (phase6.sql)', 'Run supabase/ALL_IN_ONE.sql again in the SQL Editor (safe, it keeps your data).'));
       items.push(row(h.admins == null ? null : h.admins > 0, `Admin account${h.admins ? `: ${h.admins} found` : ''}`, 'Create it with the form below.'));
       if (h.usersWithoutProfile) items.push(row(false, `${h.usersWithoutProfile} login(s) without a profile`, 'Probably created before schema.sql was run. Use the form below with the same username to repair your admin account. Students can be deleted and created again from the site.'));

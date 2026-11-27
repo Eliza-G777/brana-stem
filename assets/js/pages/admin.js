@@ -11,15 +11,84 @@ STEM.pages.push({
   async render(el) {
     const admin = ui.isAdmin(); if (!admin) tab = 'news';
     const want = sessionStorage.getItem('dscAdminTab'); if (want && admin) { tab = want; sessionStorage.removeItem('dscAdminTab'); }
-    const tabs = admin ? [['labs', 'Labs'], ['subjects', 'Subjects'], ['users', 'Users'], ['about', 'About & team'], ['ai', 'AI tutor'], ['news', 'Notices']] : [['news', 'Notices']];
+    const tabs = admin ? [['labs', 'Labs'], ['subjects', 'Subjects'], ['users', 'Users'], ['brand', 'Site & Branding'], ['about', 'About & team'], ['ai', 'AI tutor'], ['news', 'Notices']] : [['news', 'Notices']];
     el.innerHTML = ui.band(admin ? 'Admin' : 'Notices', admin ? 'Add labs and subjects, manage accounts and post notices. Changes appear on the site straight away.' : 'Post news for the club notice board.') +
       `<div class="band"><div class="wrap"><div class="tabs" role="tablist">${tabs.map(([k, n]) => `<button role="tab" class="${k === tab ? 'on' : ''}" data-t="${k}" aria-selected="${k === tab}">${n}</button>`).join('')}</div><div class="tabbody">${ui.loading}</div></div></div>`;
     el.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { tab = b.dataset.t; STEM.route(); });
     const body = el.querySelector('.tabbody');
-    try { await ({ labs: labsTab, subjects: subjectsTab, users: usersTab, about: STEM.aboutAdminTab, ai: aiTab, news: newsTab })[tab](body); }
+    try { await ({ labs: labsTab, subjects: subjectsTab, users: usersTab, brand: brandTab, about: STEM.aboutAdminTab, ai: aiTab, news: newsTab })[tab](body); }
     catch (e) { body.innerHTML = `<p class="empty">${E(ui.err(e))}</p>`; }
   }
 });
+
+/* ---------- Bulk student import from a CSV file (a whole class at once) ---------- */
+const parseCSV = text => { const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < text.length; i++) { const ch = text[i];
+    if (q) { if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+    else if (ch === '"') q = true; else if (ch === ',' || ch === ';' || ch === '\t') { row.push(cur.trim()); cur = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cur.trim()); if (row.some(Boolean)) rows.push(row); row = []; cur = ''; }
+    else cur += ch; }
+  row.push(cur.trim()); if (row.some(Boolean)) rows.push(row); return rows; };
+async function csvImport() {
+  let classes = []; try { classes = await store().listClasses(); } catch (e) {}
+  const m = ui.modal(`<h3>Import students from a CSV file</h3>
+    <p class="note">One student per line. Columns: <b>full_name</b> (needed), <b>username</b>, <b>password</b>, <b>grade</b>, <b>class_code</b>. Only the name is required: usernames and passwords are made for you if empty. Export from Excel or Google Sheets as CSV.</p>
+    <div class="row"><button type="button" class="btn ghost sm pickf">Choose a CSV file</button><button type="button" class="btn ghost sm tmpl">Download a template</button></div>
+    <textarea class="csvt" rows="8" spellcheck="false" placeholder="full_name,username,password,grade,class_code&#10;Abebe Kebede,abebe.k,,Grade 10,${E((classes[0] || {}).code || 'AB12CD')}"></textarea>
+    <label>Put everyone in this class (optional)<select class="cls"><option value="">No class (or use the class_code column)</option>${classes.map(c => `<option value="${E(c.id)}">${E(c.name)} (${E(c.code || '')})</option>`).join('')}</select></label>
+    <div class="csvprev note"></div>
+    <div class="row end"><button class="btn ghost c">Cancel</button><button class="btn y go" disabled>Import</button></div><p class="formmsg"></p>`, { wide: true });
+  const t = m.el.querySelector('.csvt'), prev = m.el.querySelector('.csvprev'), go = m.el.querySelector('.go');
+  const read = () => { const rows = parseCSV(t.value); if (!rows.length) return []; const head = rows[0].map(h => h.toLowerCase().replace(/[^a-z_]/g, ''));
+    const hasHead = head.includes('full_name') || head.includes('name'); const idx = k => head.indexOf(k);
+    const col = hasHead ? { n: idx('full_name') >= 0 ? idx('full_name') : idx('name'), u: idx('username'), p: idx('password'), g: idx('grade'), c: idx('class_code') } : { n: 0, u: 1, p: 2, g: 3, c: 4 };
+    return (hasHead ? rows.slice(1) : rows).map(r => ({ full_name: r[col.n] || '', username: col.u >= 0 ? r[col.u] || '' : '', password: col.p >= 0 ? r[col.p] || '' : '', grade: col.g >= 0 ? r[col.g] || '' : '', class_code: col.c >= 0 ? (r[col.c] || '').toUpperCase() : '' })).filter(x => x.full_name); };
+  const show = () => { const list = read(); go.disabled = !list.length; prev.innerHTML = list.length ? `${list.length} student${list.length === 1 ? '' : 's'} ready: ${list.slice(0, 5).map(x => E(x.full_name)).join(', ')}${list.length > 5 ? '…' : ''}` : ''; };
+  t.oninput = show;
+  m.el.querySelector('.pickf').onclick = () => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.csv,text/csv,.txt'; i.onchange = async () => { const f = i.files[0]; if (f) { t.value = await f.text(); show(); } }; i.click(); };
+  m.el.querySelector('.tmpl').onclick = () => ui.download('students-template.csv', 'full_name,username,password,grade,class_code\nAbebe Kebede,,,Grade 10,\nHana Tesfaye,hana.t,MyPass123,Grade 10,\n', 'text/csv');
+  m.el.querySelector('.c').onclick = m.close;
+  go.onclick = async () => { const list = read(), msg = m.el.querySelector('.formmsg'); go.disabled = true; let created = [], failed = [];
+    try {
+      for (let i = 0; i < list.length; i += 150) { msg.textContent = `Creating ${Math.min(i + 150, list.length)} of ${list.length}…`; const r = await store().manageUsers({ action: 'create', users: list.slice(i, i + 150).map(x => ({ full_name: x.full_name, username: x.username, password: x.password, grade: x.grade })) }); created = created.concat(r.created || []); failed = failed.concat(r.failed || []); }
+      // classes: the chosen class, or each student's class_code
+      const cid = m.el.querySelector('.cls').value, byClass = {};
+      created.forEach(c => { const src = list.find(x => x.full_name === c.full_name && (!x.username || x.username.toLowerCase() === c.username)); const cls = cid || (src && src.class_code ? (classes.find(k => (k.code || '').toUpperCase() === src.class_code) || {}).id : ''); if (cls) (byClass[cls] = byClass[cls] || []).push(c.id); });
+      for (const [k, ids] of Object.entries(byClass)) { try { await store().addClassMembers(k, ids); } catch (e) { failed.push({ full_name: `class ${k}`, error: ui.err(e) }); } }
+      m.close(); await STEM.route({ keepScroll: true }); STEM.showSlips(created, failed);
+    } catch (e) { msg.textContent = ui.err(e); go.disabled = false; } };
+}
+
+/* ---------- Site & Branding ---------- */
+async function brandTab(el) {
+  let b = { ...STEM.brand.get() };
+  try { b = { ...b, ...(await STEM.store.getBrand()) }; } catch (e) {}
+  const D = STEM.DEFAULT_BRAND;
+  const logoBox = () => b.logo ? `<img src="${E(b.logo)}" alt="" class="blogo big">` : `<svg viewBox="0 0 40 40" class="blogo big" aria-hidden="true"><use href="#logoMark"/></svg>`;
+  el.innerHTML = `<p class="note">Change the platform name, colour and logo here. The header, footer, About page, page titles and certificates change at once, for everyone. No code needed.</p>
+    <form class="card form brandform">
+      <div class="grid2"><label>Platform name (English)<input name="name" required maxlength="40" value="${E(b.name)}"></label><label>Platform name (Amharic)<input name="name_am" maxlength="40" value="${E(b.name_am)}" lang="am"></label></div>
+      <div class="grid2"><label>Tagline (English)<input name="tagline" maxlength="90" value="${E(b.tagline)}"></label><label>Tagline (Amharic)<input name="tagline_am" maxlength="90" value="${E(b.tagline_am)}" lang="am"></label></div>
+      <div class="grid2"><label>Brand colour<span class="row tight"><input type="color" name="color" value="${E(b.color || D.color)}"><button type="button" class="btn ghost sm cdef">Default navy</button></span></label>
+        <label>Certificate issuer<input name="issuer" maxlength="120" value="${E(b.issuer)}" placeholder="${E(b.name + ' · STEM Club · ' + STEM.CONFIG.schoolName)}"><small class="note">Printed at the top of every certificate. Leave empty for the default.</small></label></div>
+      <div class="row"><span class="lbox">${logoBox()}</span><button type="button" class="btn ghost sm lpick">Upload logo</button><button type="button" class="btn ghost sm lclear"${b.logo ? '' : ' hidden'}>Use the default logo</button><small class="note">Square picture, at least 128 × 128 px.</small></div>
+      <div class="bprev"></div>
+      <div class="row"><button class="btn y">Save branding</button><button type="button" class="btn ghost reset">Back to “${E(D.name)}”</button></div>
+    </form>`;
+  const f = el.querySelector('form');
+  const read = () => ({ name: f.name.value.trim() || D.name, name_am: f.name_am.value.trim(), tagline: f.tagline.value.trim(), tagline_am: f.tagline_am.value.trim(), color: f.color.value, logo: b.logo || '', issuer: f.issuer.value.trim() });
+  const prev = () => { const x = read(); el.querySelector('.bprev').innerHTML = `<div class="brandprev" style="--bc:${E(x.color)}"><span class="lbox">${logoBox()}</span><div><b>${E(x.name)}</b><small>${E(x.tagline)}</small></div><span class="btn sm" style="background:${E(x.color)};color:#fff">Button</span></div>`; };
+  f.addEventListener('input', prev); prev();
+  f.querySelector('.cdef').onclick = () => { f.color.value = D.color; prev(); };
+  f.querySelector('.lpick').onclick = async () => { try { const img = await STEM.pickImage(192); if (img) { b.logo = img; el.querySelectorAll('.lbox').forEach(x => x.innerHTML = logoBox()); f.querySelector('.lclear').hidden = false; prev(); } } catch (e) { ui.toast(ui.err(e), 'bad'); } };
+  f.querySelector('.lclear').onclick = () => { b.logo = ''; el.querySelectorAll('.lbox').forEach(x => x.innerHTML = logoBox()); f.querySelector('.lclear').hidden = true; prev(); };
+  f.querySelector('.reset').onclick = async () => { if (!(await ui.confirm(`Go back to the name “${D.name}”, the navy colour and the default logo?`, 'Reset'))) return; await STEM.store.saveSettings('brand', {}); STEM.brand.apply({}); location.reload(); };
+  f.onsubmit = async e => {
+    e.preventDefault(); const x = read();
+    try { await STEM.store.saveSettings('brand', x); STEM.brand.apply(x); STEM.renderNav(); ui.toast('Branding saved. Everyone sees the new look on their next visit.'); }
+    catch (err) { ui.toast(ui.err(err), 'bad'); }
+  };
+}
 
 /* ---------- Labs ---------- */
 async function labsTab(el) {
@@ -118,7 +187,8 @@ async function subjectsTab(el) {
 async function usersTab(el) {
   const people = await store().listProfiles();
   el.innerHTML = `<div class="row between"><div class="row"><input type="search" class="uq" placeholder="Search" aria-label="Search users"><select class="ur" aria-label="Role"><option value="">All roles</option><option>student</option><option>teacher</option><option>admin</option><option value="pending">waiting for approval</option></select></div>
-    <div class="row"><button class="btn ghost at">+ Add teachers</button><button class="btn y as">+ Add students</button></div></div><div class="ut"></div>`;
+    <div class="row"><button class="btn ghost csvimp">⇪ Import students (CSV)</button><button class="btn ghost at">+ Add teachers</button><button class="btn y as">+ Add students</button></div></div><div class="ut"></div>`;
+  el.querySelector('.csvimp').onclick = () => csvImport();
   const draw = () => {
     const q = el.querySelector('.uq').value.toLowerCase(), r = el.querySelector('.ur').value;
     const rows = people.filter(p => (!r || p.role === r) && (!q || (p.full_name + p.username).toLowerCase().includes(q))).sort((a, b) => a.role.localeCompare(b.role) || a.full_name.localeCompare(b.full_name));
@@ -133,12 +203,13 @@ async function usersTab(el) {
   el.querySelector('.uq').oninput = draw; el.querySelector('.ur').onchange = draw; draw();
   const settings = await store().getSettings().catch(() => ({}));
   const tc = settings.teacher_code || null, pending = people.filter(p => p.role === 'pending');
-  el.insertAdjacentHTML('afterbegin', `${pending.length ? `<div class="card approvals"><h3>⏳ Teachers waiting for approval <span class="badge">${pending.length}</span></h3><p class="note">They signed up as teachers without the school teacher code. Approve only people you know are teachers: teachers can see student names and results.</p>
-      <ul class="plist">${pending.map(p => `<li><span class="av">${E((p.full_name || '?')[0])}</span><span><b>${E(p.full_name)}</b> <small class="muted">${E(p.username)}${p.grade ? ' · teaches ' + E(p.grade) : ''} · signed up ${fmtDate(p.created_at)}</small></span><span class="row tight"><button class="btn sm y apv" data-id="${E(p.id)}">Approve</button><button class="btn sm ghost rjt" data-id="${E(p.id)}">Reject</button></span></li>`).join('')}</ul></div>` : ''}
+  el.insertAdjacentHTML('afterbegin', `${pending.length ? `<div class="card approvals"><h3>⏳ Waiting for approval <span class="badge">${pending.length}</span></h3><p class="note">They signed up as teachers without the school teacher code. Approve only people you know are teachers: teachers can see student names and results.</p>
+      <ul class="plist">${pending.map(p => `<li><span class="av">${E((p.full_name || '?')[0])}</span><span><b>${E(p.full_name)}</b> <small class="muted">${E(p.username)}${p.grade ? ' · teaches ' + E(p.grade) : ''} · signed up ${fmtDate(p.created_at)}</small></span><span class="row tight">${p.via ? `<small class="badge soft">${E(p.via === 'google' ? 'Google' : 'self sign-up')}</small><button class="btn sm ghost apvs" data-id="${E(p.id)}">Approve as student</button>` : ''}<button class="btn sm y apv" data-id="${E(p.id)}">${p.via ? 'Approve as teacher' : 'Approve'}</button><button class="btn sm ghost rjt" data-id="${E(p.id)}">Reject</button></span></li>`).join('')}</ul></div>` : ''}
     <div class="out signupset"><label class="check"><input type="checkbox" class="sgn" ${(settings.signup || {}).enabled === false ? '' : 'checked'}> Students may create their own account with a class code (on the login page)</label>
     ${tc ? `<label class="check"><input type="checkbox" class="tsg" ${tc.enabled === false ? '' : 'checked'}> Teachers may sign up (they wait for your approval unless they type the school teacher code)</label>
       <div class="row tcode"><span>School teacher code:</span><b class="tcv">${E(tc.code || '')}</b><button class="btn sm ghost tcc">Copy</button><button class="btn sm ghost tcn">New code</button><small class="muted">Give it only to real teachers. Anyone with it becomes a teacher straight away.</small></div>` : '<p class="note">Teacher sign-up needs the Phase 5 database update (supabase/phase5.sql).</p>'}</div>`);
   el.querySelectorAll('.apv').forEach(b => b.onclick = async () => { try { await store().manageUsers({ action: 'role', user_id: b.dataset.id, role: 'teacher' }); ui.toast('Approved: they can now log in as a teacher'); STEM.route({ keepScroll: true }); } catch (e) { ui.toast(ui.err(e), 'bad'); } });
+  el.querySelectorAll('.apvs').forEach(b => b.onclick = async () => { try { await store().manageUsers({ action: 'role', user_id: b.dataset.id, role: 'student' }); ui.toast('Approved as a student'); STEM.route({ keepScroll: true }); } catch (e) { ui.toast(ui.err(e), 'bad'); } });
   el.querySelectorAll('.rjt').forEach(b => b.onclick = async () => { const p = people.find(x => x.id === b.dataset.id); if (!await ui.confirm(`Reject and delete the account of ${p.full_name}?`, 'Reject', true)) return; try { await store().manageUsers({ action: 'delete', user_id: p.id }); ui.toast('Rejected'); STEM.route({ keepScroll: true }); } catch (e) { ui.toast(ui.err(e), 'bad'); } });
   if (tc) {
     el.querySelector('.tsg').onchange = async e => { try { tc.enabled = e.target.checked; await store().saveSettings('teacher_code', tc); ui.toast(tc.enabled ? 'Teacher sign-up is on' : 'Teacher sign-up is off'); } catch (er) { ui.toast(ui.err(er), 'bad'); } };
