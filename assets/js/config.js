@@ -66,3 +66,22 @@ STEM.DEFAULT_AI_MODELS = [
   { key: 'gemini', label: 'Gemini', provider: 'gemini', model: 'gemini-3.8-flash', enabled: true, staff_only: false },
   { key: 'claude-pro', label: 'Claude (advanced)', provider: 'anthropic', model: 'claude-sonnet-5-5', enabled: true, staff_only: true }
 ];
+
+// Which part of a subject each built-in lab belongs to (an admin can change it in Admin → Labs)
+STEM.LAB_BRANCH = {"circuit-builder": "Electricity", "ohms-law": "Electricity", "phet-circuit-kit": "Electricity", "circuit-studio": "Electricity", "projectile-motion": "Mechanics", "pendulum-energy": "Mechanics", "forces-motion": "Mechanics", "cad-studio": "Mechanics", "reaction-mixer": "Reactions", "collision-theory": "Reactions", "balance-equations": "Reactions", "hands-on-fizz": "Reactions", "ph-scale": "Acids and bases", "titration-lab": "Acids and bases", "molecule-studio": "Organic chemistry", "body-explorer": "Human body", "heart-detail": "Human body", "dissection-lab": "Human body", "cell-explorer": "Cells and molecules", "membrane-diffusion": "Cells and molecules", "enzyme-lab": "Cells and molecules", "predator-prey": "Ecology", "graph-transformer": "Functions", "unit-circle": "Trigonometry", "dice-probability": "Probability", "calculus-motion": "Calculus", "math-studio": "Calculus"};
+
+// Shown on the About page and in the footer until the admin changes it in Admin → About & team
+STEM.DEFAULT_ABOUT = {
+  mission: 'Brana STEM is the STEM Club of Dangila General Secondary School. We learn science, technology, engineering and mathematics by doing: real experiments, simulations, coding and projects.',
+  school: 'Dangila General Secondary School', place: 'Dangila, Ethiopia', meets: '', email: '', phone: '', founded: ''
+};
+
+STEM.branchOf = l => (l && (l.branch || STEM.LAB_BRANCH[l.id])) || '';
+// Project studios (shown on the home page). Icons are simple line drawings.
+STEM.STUDIOS = [
+  { id: 'circuit-studio', tag: 'Physics · Electricity', icon: 'M3 12h4l2-5 3 10 2-5h7M7 12v0M17 12v0' },
+  { id: 'cad-studio', tag: 'Physics · Mechanics', icon: 'M12 3 4 7.5v9L12 21l8-4.5v-9L12 3zM4 7.5l8 4.5 8-4.5M12 12v9' },
+  { id: 'molecule-studio', tag: 'Chemistry', icon: 'M6 8a2 2 0 1 0 0-.01M18 8a2 2 0 1 0 0-.01M12 18a2 2 0 1 0 0-.01M8 8h8M7 10l4 6M17 10l-4 6' },
+  { id: 'dissection-lab', tag: 'Biology', icon: 'M12 4c-3 0-5 2-5 5 0 4 5 11 5 11s5-7 5-11c0-3-2-5-5-5zM12 9.5a1 1 0 1 0 0-.01' },
+  { id: 'math-studio', tag: 'Mathematics', icon: 'M4 19c4 0 4-14 8-14s4 14 8 14M4 12h16' }
+];

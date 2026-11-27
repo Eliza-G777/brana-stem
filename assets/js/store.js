@@ -34,18 +34,19 @@ const callApi = STEM.callApi = async (url, body, token, what = 'The server') => 
 
 /* =================================================================== DEMO */
 function demoStore() {
-  const KEY = 'dscDemoDB_v7', SKEY = 'dscDemoSession';
+  const KEY = 'dscDemoDB_v8', SKEY = 'dscDemoSession';
   let db;
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} };
-  const code = (sub, l) => 'DSC-' + (sub === 'all' ? 'STEM-S' : sub.slice(0, 4).toUpperCase() + '-' + l) + '-' + Math.random().toString(36).slice(2, 8).toUpperCase();
+  const code = (sub, l) => 'BRS-' + (sub === 'all' ? 'STEM-S' : sub.slice(0, 4).toUpperCase() + '-' + l) + '-' + Math.random().toString(36).slice(2, 8).toUpperCase();
 
   function seed() {
     const subjects = STEM.DEFAULT_SUBJECTS.map((s, i) => ({ ...s, position: i + 1, published: true }));
-    const labs = STEM.SIMS.map((x, i) => ({ id: x.id, subject_id: x.subject, kind: 'builtin', title: x.title, level: x.level, blurb: x.blurb, instructions: '', embed_url: '', position: i + 1, published: true }));
+    const labs = STEM.SIMS.map((x, i) => ({ id: x.id, subject_id: x.subject, kind: 'builtin', title: x.title, level: x.level, blurb: x.blurb, instructions: '', embed_url: '', position: x.position ?? i + 1, published: true }));
     labs.push({ id: 'phet-circuit-kit', subject_id: 'physics', kind: 'embed', title: 'Circuit construction kit (PhET)', level: 'Grade 9–12', blurb: 'Build any circuit you like with wires, batteries, bulbs and switches. A free simulation from the University of Colorado.', instructions: 'Build a circuit with one battery and two bulbs in series. Then rebuild it in parallel. Which bulbs are brighter, and why?', embed_url: 'https://phet.colorado.edu/sims/html/circuit-construction-kit-dc/latest/circuit-construction-kit-dc_en.html', position: 30, published: true });
     subjects.push({ id: 'coding', name: 'Coding', am: 'ፕሮግራሚንግ', color: '#0e8a8a', description: 'Write real Python in your browser: solve science and maths problems with code, and get your work checked straight away.', position: 5, published: true, ai_enabled: true, ai_instructions: '' });
     STEM.SEED_CODE_LABS.forEach((l, i) => labs.push({ ...l, subject_id: 'coding', kind: 'code', embed_url: '', position: i + 1, published: true }));
     labs.push({ id: 'hands-on-fizz', subject_id: 'chemistry', kind: 'guide', title: 'Hands-on: vinegar and baking soda', level: 'Grade 9', blurb: 'A safe real experiment to do in class after the reaction mixer.', instructions: 'You need: vinegar, baking soda, a clear cup, a spoon, a balloon and a small bottle.\n1. Put two spoons of baking soda in the cup.\n2. Predict what will happen when you add vinegar. Write it down.\n3. Slowly pour in half a cup of vinegar and watch.\n4. Now put baking soda inside a balloon, vinegar in the bottle, and stretch the balloon over the bottle neck.\n5. Lift the balloon so the powder falls in. What fills the balloon?\nSafety: wear goggles and do not taste anything.', embed_url: '', position: 30, published: true });
+    labs.forEach(l => { l.branch = l.branch || STEM.LAB_BRANCH[l.id] || ''; });
     const U = (username, password, full_name, role, grade) => ({ id: uid(), username, password, full_name, role, grade, created_at: nowISO() });
     const users = [U('elizabeth', 'admin123', 'Elizabeth Genetu', 'admin', ''), U('teacher', 'teacher123', 'Demo Teacher', 'teacher', ''),
       U('abebe', 'student123', 'Abebe Kebede', 'student', 'Grade 10'), U('hana', 'student123', 'Hana Mekonnen', 'student', 'Grade 9'),
@@ -107,7 +108,14 @@ function demoStore() {
     const R = (target_type, target_id, u, stars, comment = '') => ({ id: uid(), target_type, target_id, user_id: u.id, stars, comment, created_at: ago(1), updated_at: ago(1) });
     const ratings = [R('class', cls1.id, abebe, 5, 'The labs make physics easy to understand.'), R('class', cls1.id, dawit, 4, 'More coding please!'),
       R('lab', 'projectile-motion', dawit, 5), R('lab', 'projectile-motion', abebe, 4), R('lab', 'reaction-mixer', hana, 5), R('lab', 'circuit-builder', abebe, 4), R('course', c1, abebe, 5, 'Clear lessons')];
-    return { post_likes, ratings, classes, class_members, class_posts, post_comments, courses, lessons, lesson_progress, assignments, submissions, settings: { ai: { enabled: true, student_daily: 20, teacher_daily: 100 }, ai_models: STEM.DEFAULT_AI_MODELS, signup: { enabled: true }, teacher_code: { enabled: true, code: 'BRANA2026' } }, aiUsage: [], subjects, labs, news: [
+    const T = (name, title, grp, grade, bio, position) => ({ id: uid(), name, title, grp, grade, bio, photo: '', position, published: true, created_at: nowISO() });
+    const team = [T('Elizabeth Genetu', 'Founder and club president', 'leader', 'Grade 12', 'Started Brana STEM to make science hands-on for every student.', 1),
+      T('Abebe Kebede', 'Vice president', 'leader', 'Grade 10', '', 2), T('Hana Mekonnen', 'Secretary', 'leader', 'Grade 9', '', 3),
+      T('Demo Teacher', 'Physics and maths advisor', 'advisor', '', 'Supports the club every Saturday.', 1),
+      T('Dawit Alemu', 'Coding team', 'member', 'Grade 10', '', 1), T('Meron Tesfaye', 'Biology team', 'member', 'Grade 11', '', 2)];
+    const cvs = [{ user_id: abebe.id, headline: 'Future electrical engineer', bio: 'I like building circuits and writing Python programs that solve physics problems.', photo: '', skills: ['Python', 'Circuits', 'Teamwork'], interests: 'Robotics, renewable energy', links: [], is_public: true, updated_at: nowISO() }];
+    const projects = [{ id: uid(), user_id: abebe.id, kind: 'circuit', title: 'Two bulbs in parallel', notes: 'Both bulbs stay bright because each gets the full battery voltage.', data: {}, is_public: true, updated_at: ago(1), created_at: ago(1) }];
+    return { team, cvs, projects, post_likes, ratings, classes, class_members, class_posts, post_comments, courses, lessons, lesson_progress, assignments, submissions, settings: { ai: { enabled: true, student_daily: 20, teacher_daily: 100 }, ai_models: STEM.DEFAULT_AI_MODELS, signup: { enabled: true }, teacher_code: { enabled: true, code: 'BRANA2026' }, about: { ...STEM.DEFAULT_ABOUT } }, aiUsage: [], subjects, labs, news: [
       { id: uid(), date: new Date().toISOString().slice(0, 10), tag: 'News', title: 'Student accounts are here', body: 'Log in to track your lab progress, take exams and earn Brana STEM certificates.', link: '#login', link_text: 'Log in' },
       { id: uid(), date: new Date(Date.now() + 864e5).toISOString().slice(0, 10), tag: 'Sample', title: 'Weekly club session (sample notice: edit this)', body: 'Replace this with your real meeting day, time and room.', link: '#chemistry', link_text: 'Open the chemistry lab' }],
       users, progress, exams, questions, attempts, certificates: [] };
@@ -120,6 +128,7 @@ function demoStore() {
   const pub = u => u && ({ id: u.id, username: u.username, full_name: u.full_name, role: u.role, grade: u.grade, created_at: u.created_at });
   const need = r => { if (!me) throw new Error('Please log in'); if (r === 'staff' && !['teacher', 'admin'].includes(me.role)) throw new Error('Teachers only'); if (r === 'admin' && me.role !== 'admin') throw new Error('Admin only'); };
   const isStaff = () => me && ['teacher', 'admin'].includes(me.role);
+  const isAdmin = () => !!me && me.role === 'admin';
   const ok = v => Promise.resolve(v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
   const run = f => { try { return ok(f()); } catch (e) { return Promise.reject(e); } };
   const status = userId => db.subjects.filter(s => s.published).sort((a, b) => a.position - b.position).map(s => {
@@ -173,6 +182,24 @@ function demoStore() {
       let p = db.progress.find(x => x.user_id === me.id && x.lab_id === lab);
       if (!p) { p = { user_id: me.id, lab_id: lab, subject_id: l.subject_id, seconds: 0, interactions: 0, first_at: nowISO() }; db.progress.push(p); }
       p.completed = true; p.interactions++; p.last_at = nowISO(); save(); return p;
+    }),
+    getAbout: () => ok({ ...STEM.DEFAULT_ABOUT, ...((db.settings || {}).about || {}) }),
+    listTeam: () => ok((db.team || []).filter(m => m.published || isAdmin()).sort((a, b) => a.position - b.position || a.name.localeCompare(b.name))),
+    saveTeam: m => run(() => { need('admin'); db.team = db.team || []; const i = db.team.findIndex(x => x.id === m.id); const row = { published: true, position: 0, title: '', grade: '', bio: '', photo: '', grp: 'member', ...(i >= 0 ? db.team[i] : {}), ...m, id: m.id || uid() }; if (!String(row.name || '').trim()) throw new Error('Type a name'); if (i >= 0) db.team[i] = row; else db.team.push({ ...row, created_at: nowISO() }); save(); return row; }),
+    deleteTeam: id => run(() => { need('admin'); db.team = (db.team || []).filter(x => x.id !== id); save(); }),
+    listProjects: () => run(() => { need(); return (db.projects || []).filter(p => p.user_id === me.id).sort((a, b) => b.updated_at.localeCompare(a.updated_at)); }),
+    getProject: id => run(() => { const x = (db.projects || []).find(p => p.id === id); if (!x || !(x.is_public || (me && (x.user_id === me.id || isStaff())))) return null; const u = db.users.find(u => u.id === x.user_id) || {}; return { ...x, owner: u.full_name, username: u.username, mine: !!me && x.user_id === me.id }; }),
+    saveProject: p => run(() => { need(); if (me.role === 'pending') throw new Error('Your account is waiting for approval'); db.projects = db.projects || []; const i = db.projects.findIndex(x => x.id === p.id && x.user_id === me.id); const row = { notes: '', data: {}, is_public: false, ...(i >= 0 ? db.projects[i] : { id: uid(), user_id: me.id, created_at: nowISO() }), ...p, user_id: me.id, updated_at: nowISO() }; if (!row.id) row.id = uid(); if (i >= 0) db.projects[i] = row; else db.projects.push(row); save(); return row; }),
+    deleteProject: id => run(() => { need(); db.projects = (db.projects || []).filter(x => !(x.id === id && x.user_id === me.id)); save(); }),
+    myCV: () => run(() => { need(); return (db.cvs || []).find(c => c.user_id === me.id) || null; }),
+    saveCV: c => run(() => { need(); db.cvs = db.cvs || []; const i = db.cvs.findIndex(x => x.user_id === me.id); const row = { headline: '', bio: '', photo: '', skills: [], interests: '', links: [], is_public: false, ...(i >= 0 ? db.cvs[i] : {}), ...c, user_id: me.id, updated_at: nowISO() }; if (i >= 0) db.cvs[i] = row; else db.cvs.push(row); save(); return row; }),
+    publicCV: username => run(() => {
+      const u = db.users.find(x => x.username === String(username || '').toLowerCase().trim()); if (!u) return null; const cv = (db.cvs || []).find(c => c.user_id === u.id); if (!cv) return null;
+      const mine = !!me && me.id === u.id; if (!cv.is_public && !mine && !isStaff()) return null;
+      return { username: u.username, full_name: u.full_name, grade: u.grade, role: u.role, member_since: u.created_at, ...cv, labs_completed: db.progress.filter(p => p.user_id === u.id && p.completed).length,
+        exams_passed: new Set(db.attempts.filter(a => a.user_id === u.id && a.passed).map(a => a.exam_id)).size,
+        certificates: db.certificates.filter(c => c.user_id === u.id).map(c => ({ code: c.code, level: c.level, subject_id: c.subject_id, issued_at: c.issued_at })),
+        projects: (db.projects || []).filter(x => x.user_id === u.id && (x.is_public || mine)).map(x => ({ id: x.id, kind: x.kind, title: x.title, notes: x.notes, updated_at: x.updated_at })) };
     }),
     getSettings: () => run(() => { const st = { ...(db.settings || {}) }; if (!me || me.role !== 'admin') delete st.teacher_code; return st; }),
     saveSettings: (key, value) => run(() => { need('admin'); db.settings = { ...(db.settings || {}), [key]: value }; save(); }),
@@ -251,7 +278,7 @@ function demoStore() {
       return { course, lessons: db.lessons.filter(l => l.course_id === id).sort((a, b) => a.position - b.position), assignments: db.assignments.filter(a => a.course_id === id && (a.published || isStaff())).sort((a, b) => a.position - b.position) }; }),
     saveCourse: (course, lessons, assignments) => run(() => {
       need('staff'); let id = course.id && db.courses.some(c => c.id === course.id) ? course.id : uid();
-      const fields = { title: course.title, subject_id: course.subject_id || '', grade: course.grade || '', description: course.description || '', color: course.color || '#1f3f99', published: !!course.published, position: course.position || 0 };
+      const fields = { title: course.title, subject_id: course.subject_id || '', grade: course.grade || '', description: course.description || '', color: course.color || '#1f3f99', published: !!course.published, position: course.position || 0, ...(course.logo !== undefined ? { logo: course.logo } : {}) };
       const i = db.courses.findIndex(c => c.id === id); if (i >= 0) db.courses[i] = { ...db.courses[i], ...fields }; else db.courses.push({ ...fields, id, created_at: nowISO() });
       const ls = lessons.map((l, k) => ({ id: l.id || uid(), course_id: id, position: k + 1, title: l.title, body: l.body || '', video_url: l.video_url || '', resources: l.resources || '', lab_id: l.lab_id || '', exam_id: l.exam_id || null, minutes: +l.minutes || 10 }));
       const keepL = new Set(ls.map(l => l.id));
@@ -416,6 +443,17 @@ function liveStore() {
     myProgress: () => q(sb.from('lab_progress').select('*').eq('user_id', me.id)),
     completeCodeLab: lab => rpc('complete_code_lab', { p_lab: lab }),
     async getSettings() { const rows = await q(sb.from('app_settings').select('*')); return Object.fromEntries(rows.map(r => [r.key, r.value])); },
+    async getAbout() { try { const rows = await q(sb.from('app_settings').select('value').eq('key', 'about')); return { ...STEM.DEFAULT_ABOUT, ...((rows[0] || {}).value || {}) }; } catch (e) { return { ...STEM.DEFAULT_ABOUT }; } },
+    async listTeam() { try { return await q(sb.from('team_members').select('*').order('position').order('name')); } catch (e) { return []; } },
+    saveTeam: m => { const { id, created_at, ...f } = m; return id ? q(sb.from('team_members').update(f).eq('id', id).select().single()) : q(sb.from('team_members').insert(f).select().single()); },
+    deleteTeam: id => q(sb.from('team_members').delete().eq('id', id)),
+    listProjects: () => q(sb.from('projects').select('id,kind,title,notes,is_public,updated_at,created_at').eq('user_id', me.id).order('updated_at', { ascending: false })),
+    getProject: id => rpc('public_project', { p_id: id }),
+    saveProject: p => { const { id, owner, username, mine, created_at, user_id, ...f } = p; f.updated_at = new Date().toISOString(); return id ? q(sb.from('projects').update(f).eq('id', id).select().single()) : q(sb.from('projects').insert(f).select().single()); },
+    deleteProject: id => q(sb.from('projects').delete().eq('id', id)),
+    async myCV() { const rows = await q(sb.from('cv_profiles').select('*').eq('user_id', me.id)); return rows[0] || null; },
+    saveCV: c => { const { user_id, ...f } = c; return q(sb.from('cv_profiles').upsert({ ...f, user_id: me.id, updated_at: new Date().toISOString() }).select().single()); },
+    publicCV: username => rpc('public_cv', { p_username: username }),
     saveSettings: (key, value) => q(sb.from('app_settings').upsert({ key, value })),
     aiUsage: () => q(sb.from('ai_usage').select('*').eq('day', new Date().toISOString().slice(0, 10))),
     async aiModels() { try { return (await this.ai({ mode: 'models' })).models; } catch (e) { return STEM.DEFAULT_AI_MODELS.filter(m => !m.staff_only); } },
@@ -455,7 +493,11 @@ function liveStore() {
       const [lessons, assignments] = await Promise.all([q(sb.from('lessons').select('*').eq('course_id', id).order('position')), q(sb.from('assignments').select('*').eq('course_id', id).order('position'))]);
       return { course, lessons, assignments };
     },
-    saveCourse: (course, lessons, assignments) => rpc('save_course', { p_course: course, p_lessons: lessons, p_assignments: assignments }),
+    async saveCourse(course, lessons, assignments) {
+      const { logo, ...c } = course; const id = await rpc('save_course', { p_course: c, p_lessons: lessons, p_assignments: assignments });
+      if (logo !== undefined) { try { await q(sb.from('courses').update({ logo }).eq('id', typeof id === 'string' ? id : (id && id.id) || course.id)); } catch (e) { /* phase6.sql not run yet */ } }
+      return id;
+    },
     deleteCourse: id => q(sb.from('courses').delete().eq('id', id)),
     myLessonProgress: () => q(sb.from('lesson_progress').select('*').eq('user_id', me.id)),
     allLessonProgress: () => all(() => sb.from('lesson_progress').select('*')),

@@ -10,6 +10,7 @@ const app = STEM.app = {
 
 /* ---------- Offline support ---------- */
 if (app.canRegister()) {
+  navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'brana-updated') showUpdate(); });
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').then(reg => {
       reg.addEventListener('updatefound', () => {

@@ -15,6 +15,8 @@ The learning website of Brana STEM, the STEM Club at Dangila General Secondary S
 | Print certificates; anyone can verify the code | Post notices | |
 | Join classes, like and comment on posts, see the class leaderboard | Sign up themselves (school teacher code, or admin approval) and create classes | Approve teacher sign-ups; keep the school teacher code |
 | Rate classes, labs and courses with 1–5 stars | Read class feedback and ratings; show or hide the leaderboard | See ratings for every lab |
+| Make projects in 5 studios (circuits, 3D CAD, hydrocarbons, dissection, calculus) | See students' projects | Edit the About page, team members and photos |
+| Keep a profile and share it as a CV | Give classes and courses a logo | Group labs into branches (e.g. Electricity, Mechanics) |
 
 ## Certificate levels (per subject)
 
@@ -94,4 +96,3 @@ Copy a file in `assets/js/sims/`, change its `id`, `subject`, `title` and `mount
 - **AI tutor** (`netlify/functions/tutor.mjs`, `assets/js/pages/tutor.js`): a chat panel on every lab page that knows the subject and lab, teaches with hints, and answers in Amharic or English. It runs through Netlify AI Gateway, with daily limits per student and teacher stored in Supabase (`ai_usage`, `app_settings`). The admin can switch it on or off per subject and add subject instructions. Teachers can draft exam questions with it.
 - **Coding lab** (`assets/js/python.js`, `assets/js/pages/code.js`): Python (Pyodide) runs in a Web Worker in the browser, with an editor, program input, matplotlib graphs, a 20-second stop for endless loops, automatic checks, and a playground with examples. Coding exercises are a fourth lab kind (`code`) and count towards certificates.
 - Database changes: `supabase/phase2.sql`.
-# brana-stem

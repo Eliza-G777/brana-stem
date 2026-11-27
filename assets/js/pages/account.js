@@ -179,17 +179,18 @@ STEM.pages.push({
 
 /* ---------- Verify a certificate (public) ---------- */
 STEM.pages.push({
-  name: 'verify', match: r => r === 'verify' ? {} : null,
-  render(el) {
+  name: 'verify', match: r => r === 'verify' ? {} : r.startsWith('verify-') ? { code: decodeURIComponent(r.slice(7)) } : null,
+  render(el, { code } = {}) {
     el.innerHTML = ui.band('Check a certificate', 'Every Brana STEM certificate has a code. Enter it to confirm it is real.') + `<div class="band"><div class="wrap narrow">
-      <form class="card"><label>Certificate code<input name="c" required placeholder="DSC-CHEM-2-AB12CD" autocapitalize="characters" spellcheck="false"></label><button class="btn y" type="submit">Check</button></form><div class="vres"></div></div></div>`;
+      <form class="card"><label>Certificate code<input name="c" required placeholder="BRS-CHEM-2-AB12CD" autocapitalize="characters" spellcheck="false"></label><button class="btn y" type="submit">Check</button></form><div class="vres"></div></div></div>`;
     const f = el.querySelector('form');
+    if (code) { f.c.value = code; setTimeout(() => f.requestSubmit(), 0); }
     f.onsubmit = async e => {
       e.preventDefault(); const out = el.querySelector('.vres'); out.innerHTML = ui.loading;
       try {
         const r = await store().verifyCertificate(f.c.value);
         out.innerHTML = r.valid ? `<div class="out okbox"><p class="eq">✓ Valid certificate</p><p><b>${E(r.full_name)}</b> earned <b>${E(ui.levelName(r.subject_id, r.level))}</b>${r.subject_id === 'all' ? '' : ' in ' + E(r.subject_name)} on ${fmtDate(r.issued_at)}.</p><p class="note">Code ${E(r.code)}</p></div>`
-          : '<div class="out badbox"><p class="eq">No certificate found</p><p>Check the code and try again. Codes look like DSC-CHEM-2-AB12CD.</p></div>';
+          : '<div class="out badbox"><p class="eq">No certificate found</p><p>Check the code and try again. Codes look like BRS-CHEM-2-AB12CD.</p></div>';
       } catch (err) { out.innerHTML = `<p class="empty">${E(ui.err(err))}</p>`; }
     };
   }

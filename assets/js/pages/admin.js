@@ -11,12 +11,12 @@ STEM.pages.push({
   async render(el) {
     const admin = ui.isAdmin(); if (!admin) tab = 'news';
     const want = sessionStorage.getItem('dscAdminTab'); if (want && admin) { tab = want; sessionStorage.removeItem('dscAdminTab'); }
-    const tabs = admin ? [['labs', 'Labs'], ['subjects', 'Subjects'], ['users', 'Users'], ['ai', 'AI tutor'], ['news', 'Notices']] : [['news', 'Notices']];
+    const tabs = admin ? [['labs', 'Labs'], ['subjects', 'Subjects'], ['users', 'Users'], ['about', 'About & team'], ['ai', 'AI tutor'], ['news', 'Notices']] : [['news', 'Notices']];
     el.innerHTML = ui.band(admin ? 'Admin' : 'Notices', admin ? 'Add labs and subjects, manage accounts and post notices. Changes appear on the site straight away.' : 'Post news for the club notice board.') +
       `<div class="band"><div class="wrap"><div class="tabs" role="tablist">${tabs.map(([k, n]) => `<button role="tab" class="${k === tab ? 'on' : ''}" data-t="${k}" aria-selected="${k === tab}">${n}</button>`).join('')}</div><div class="tabbody">${ui.loading}</div></div></div>`;
     el.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { tab = b.dataset.t; STEM.route(); });
     const body = el.querySelector('.tabbody');
-    try { await ({ labs: labsTab, subjects: subjectsTab, users: usersTab, ai: aiTab, news: newsTab })[tab](body); }
+    try { await ({ labs: labsTab, subjects: subjectsTab, users: usersTab, about: STEM.aboutAdminTab, ai: aiTab, news: newsTab })[tab](body); }
     catch (e) { body.innerHTML = `<p class="empty">${E(ui.err(e))}</p>`; }
   }
 });
@@ -43,7 +43,7 @@ async function labsTab(el) {
     try { for (let k = 0; k < list.length; k++) if (list[k].position !== k + 1) await store().saveLab({ ...list[k], position: k + 1 }); refresh(); } catch (e) { ui.toast(ui.err(e), 'bad'); }
   });
   const reg = el.querySelector('.reg');
-  if (reg) reg.onclick = async () => { try { for (const s of missing) await store().saveLab({ id: s.id, subject_id: s.subject, kind: 'builtin', title: s.title, level: s.level, blurb: s.blurb, instructions: '', embed_url: '', position: 50, published: true }); ui.toast('Added'); refresh(); } catch (e) { ui.toast(ui.err(e), 'bad'); } };
+  if (reg) reg.onclick = async () => { try { for (const s of missing) await store().saveLab({ id: s.id, subject_id: s.subject, kind: 'builtin', title: s.title, level: s.level, blurb: s.blurb, instructions: '', embed_url: '', position: s.position ?? 50, published: true, ...(STEM.LAB_BRANCH[s.id] ? { branch: STEM.LAB_BRANCH[s.id] } : {}) }); ui.toast('Added'); refresh(); } catch (e) { ui.toast(ui.err(e), 'bad'); } };
 }
 
 function labDialog(l) {
@@ -54,6 +54,7 @@ function labDialog(l) {
       <label>Subject<select name="subject_id">${STEM.state.subjects.map(s => `<option value="${E(s.id)}" ${s.id === l.subject_id ? 'selected' : ''}>${E(s.name)}</option>`).join('')}</select></label>
       <label>Title<input name="title" required maxlength="100" value="${E(l.title)}"></label>
       <label>Grade level<input name="level" maxlength="30" placeholder="e.g. Grade 9–10" value="${E(l.level)}"></label>
+      <label>Branch (part of the subject, e.g. Electricity, Mechanics)<input name="branch" maxlength="40" list="branchList" value="${E(STEM.branchOf(l))}"><datalist id="branchList">${[...new Set(STEM.state.labs.map(STEM.branchOf).filter(Boolean))].map(b => `<option value="${E(b)}">`).join('')}</datalist></label>
       <label>Short description<textarea name="blurb" rows="2" maxlength="300">${E(l.blurb)}</textarea></label>
       <label class="kembed">Link to the simulation (https)<input name="embed_url" type="url" placeholder="https://phet.colorado.edu/sims/html/…" value="${E(l.embed_url)}"></label>
       <label class="kinstr">${l.kind === 'guide' ? 'Steps' : 'Task or instructions'} <small class="muted">(start lines with 1. 2. 3. for numbered steps)</small><textarea name="instructions" rows="6">${E(l.instructions)}</textarea></label>
@@ -70,7 +71,7 @@ function labDialog(l) {
   m.el.querySelector('.c').onclick = m.close;
   f.onsubmit = async e => {
     e.preventDefault();
-    const data = { ...l, kind: kind(), subject_id: f.subject_id.value, title: f.title.value.trim(), level: f.level.value.trim(), blurb: f.blurb.value.trim(), instructions: f.instructions.value.trim(), embed_url: f.embed_url.value.trim(), published: f.published.checked };
+    const data = { ...l, kind: kind(), subject_id: f.subject_id.value, title: f.title.value.trim(), level: f.level.value.trim(), ...(f.branch.value.trim() !== STEM.branchOf(l) || l.branch !== undefined ? { branch: f.branch.value.trim() } : {}), blurb: f.blurb.value.trim(), instructions: f.instructions.value.trim(), embed_url: f.embed_url.value.trim(), published: f.published.checked };
     if (data.kind === 'code') { data.starter_code = f.starter_code.value; data.tests = f.tests.value.trim(); }
     if (data.kind === 'embed' && !/^https:\/\//i.test(data.embed_url)) { ui.toast('The link must start with https://', 'bad'); return; }
     if (isNew) { let id = slug(data.title) || 'lab', n = 2; while (STEM.state.labs.some(x => x.id === id) || STEM.state.subjects.some(x => x.id === id)) id = slug(data.title) + '-' + n++; data.id = id; data.position = ui.labsOf(data.subject_id, true).length + 1; }

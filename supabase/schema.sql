@@ -349,14 +349,14 @@ begin
       for l in 1 .. (x->>'level')::int loop
         insert into certificates (user_id, subject_id, level, code)
         values (auth.uid(), x->>'subject_id', l,
-                'DSC-' || upper(left(x->>'subject_id', 4)) || '-' || l || '-' || upper(substr(md5(gen_random_uuid()::text), 1, 6)))
+                'BRS-' || upper(left(x->>'subject_id', 4)) || '-' || l || '-' || upper(substr(md5(gen_random_uuid()::text), 1, 6)))
         on conflict (user_id, subject_id, level) do nothing;
       end loop;
     end if;
   end loop;
   if n > 0 and all_ok then
     insert into certificates (user_id, subject_id, level, code)
-    values (auth.uid(), 'all', 1, 'DSC-STEM-S-' || upper(substr(md5(gen_random_uuid()::text), 1, 6)))
+    values (auth.uid(), 'all', 1, 'BRS-STEM-S-' || upper(substr(md5(gen_random_uuid()::text), 1, 6)))
     on conflict (user_id, subject_id, level) do nothing;
   end if;
   return query select * from certificates where user_id = auth.uid() order by issued_at;

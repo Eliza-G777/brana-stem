@@ -22,5 +22,5 @@ SIMS.push({id:'unit-circle',subject:'math',title:'Unit circle and the sine wave'
   c.setLineDash([4,4]);c.lineWidth=1.5;c.strokeStyle=T.mut;c.beginPath();c.moveTo(px,py);c.lineTo(x0,py);c.stroke();c.setLineDash([]);
   c.strokeStyle='#e5483a';c.lineWidth=3;c.beginPath();trail.forEach((v,i)=>{const X=x0+i*1.2,Y=cy-v*R;i?c.lineTo(X,Y):c.moveTo(X,Y)});c.stroke();
   c.fillStyle=T.ink;c.beginPath();c.arc(px,py,7,0,7);c.fill();c.fillStyle='#e5483a';c.beginPath();c.arc(x0,py,6,0,7);c.fill();
-  c.fillStyle=T.mut;c.font='12px Lexend,sans-serif';c.textAlign='left';c.fillText('y = sin θ',x0+6,cy-R-6)}}}});
+  c.fillStyle=T.mut;c.font='12px system-ui,sans-serif';c.textAlign='left';c.fillText('y = sin θ',x0+6,cy-R-6)}}}});
 })();

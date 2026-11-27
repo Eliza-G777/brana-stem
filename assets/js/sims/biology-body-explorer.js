@@ -29,7 +29,7 @@ SIMS.push({id:'body-explorer',subject:'biology',title:'Human body explorer',leve
   <g class="org" data-o="intestines"><path d="M124 214 Q150 206 176 214 Q186 232 174 246 Q150 256 126 246 Q114 232 124 214Z" fill="#e7b58f" stroke="#b07c55"/><path d="M130 224 Q150 218 170 226 M130 236 Q150 230 170 238" stroke="#b07c55" fill="none"/></g>
   <g class="org" data-o="kidneys"><ellipse cx="128" cy="204" rx="7" ry="11" fill="#9b2f3f" opacity=".85"/><ellipse cx="172" cy="204" rx="7" ry="11" fill="#9b2f3f" opacity=".85"/></g>
   <g class="org" data-o="bladder"><ellipse cx="150" cy="262" rx="12" ry="9" fill="#f2d24b" stroke="#b39516"/></g>
-  <g class="lbl" font-size="9" font-family="Lexend,sans-serif" fill="currentColor"></g>
+  <g class="lbl" font-size="9" font-family="system-ui,sans-serif" fill="currentColor"></g>
  </svg></div><div class="panel">
   <div class="chips sys">${SYS.map(([k,n])=>`<button data-s="${k}" class="on">${n}</button>`).join('')}</div>
   ${slider('bpm','Heart rate',50,180,1,72,' beats/min')}${slider('br','Breathing rate',8,40,1,14,' breaths/min')}

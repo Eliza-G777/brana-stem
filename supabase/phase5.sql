@@ -14,7 +14,7 @@ values ('teacher_code', jsonb_build_object('enabled', true, 'code', upper(substr
 on conflict (key) do nothing;
 drop policy if exists "settings read" on public.app_settings;
 create policy "settings read" on public.app_settings for select
-  using (auth.uid() is not null and (key <> 'teacher_code' or public.is_admin()));
+  using (key = 'about' or (auth.uid() is not null and (key <> 'teacher_code' or public.is_admin())));
 
 -- A teacher waiting for approval cannot join classes yet
 create or replace function public.join_class(p_code text) returns public.classes

@@ -85,9 +85,15 @@ const ui = STEM.ui = {
 };
 })();
 /* On phones, tables become stacked cards: label each cell with its column heading. */
-new MutationObserver(() => {
+// Phone tables: label each cell with its column name. Runs only when a table is added (not on every live number change).
+let labelPending = false;
+const labelCells = () => { labelPending = false;
   for (const c of document.querySelectorAll('.stack td:not([data-l])')) {
     let i = 0, p = c; while ((p = p.previousElementSibling)) i += p.colSpan;
     c.dataset.l = (c.closest('table').rows[0].cells[i] || {}).textContent || '';
   }
+};
+new MutationObserver(ms => {
+  if (labelPending) return;
+  for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && (n.tagName === 'TABLE' || n.tagName === 'TR' || n.tagName === 'TBODY' || n.querySelector('td'))) { labelPending = true; setTimeout(labelCells, 30); return; }
 }).observe(document.documentElement, { childList: true, subtree: true });

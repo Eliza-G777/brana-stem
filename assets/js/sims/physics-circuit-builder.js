@@ -36,13 +36,13 @@ SIMS.push({id:'circuit-builder',subject:'physics',title:'Circuit builder: series
   loops.forEach(([pts,I],k)=>{const L=len(pts);off[k]=(off[k]+Math.min(260,I*45)*dt)%28;c.fillStyle='#3d6fe6';for(let s=off[k];s<L;s+=28){const[x,y]=along(pts,L-s);c.beginPath();c.arc(x,y,3.5,0,7);c.fill()}});
   // battery
   const bx=X(.12),byy=Y(.5);c.fillStyle=T.card;c.fillRect(bx-24,byy-14,48,28);c.strokeStyle=T.ink;c.lineWidth=4;c.beginPath();c.moveTo(bx-22,byy-6);c.lineTo(bx+22,byy-6);c.stroke();c.lineWidth=7;c.beginPath();c.moveTo(bx-11,byy+6);c.lineTo(bx+11,byy+6);c.stroke();
-  c.fillStyle=T.ink;c.font='600 14px Lexend,sans-serif';c.textAlign='left';c.fillText('+',bx+26,byy-2);c.fillText(g('v')+' V',bx+26,byy+18);
+  c.fillStyle=T.ink;c.font='600 14px system-ui,sans-serif';c.textAlign='left';c.fillText('+',bx+26,byy-2);c.fillText(g('v')+' V',bx+26,byy+18);
   // bulbs
   const bulbs=mode==='s'?[[X(.5),Y(.15),E.P1,0],[X(.88),Y(.5),E.P2,1]]:[[X(.88),Y(.5),E.P1,0],[X(.55),Y(.5),E.P2,1]];
   bulbs.forEach(([x,y,Pw,i])=>{const b=blown[i]?0:clamp(Pw/4,0,1);if(b>0){const gr=c.createRadialGradient(x,y,4,x,y,20+50*b);gr.addColorStop(0,`rgba(255,215,80,${.9*b})`);gr.addColorStop(1,'rgba(255,200,60,0)');c.fillStyle=gr;c.beginPath();c.arc(x,y,20+50*b,0,7);c.fill()}
    c.fillStyle=blown[i]?'#7a7f8c':`rgb(${lerp(235,255,b)|0},${lerp(238,236,b)|0},${lerp(245,140,b)|0})`;c.strokeStyle=T.ink;c.lineWidth=2.5;c.beginPath();c.arc(x,y,17,0,7);c.fill();c.stroke();
    c.beginPath();c.moveTo(x-8,y+4);c.quadraticCurveTo(x-4,y-8,x,y+4);c.quadraticCurveTo(x+4,y-8,x+8,y+4);c.stroke();
-   c.fillStyle=T.ink;c.font='500 13px Lexend,sans-serif';c.textAlign='center';if(i===0&&mode==='s')c.fillText('Bulb 1',x,y-28);else{c.textAlign='right';c.fillText(`Bulb ${i+1}`,x-24,y+5)}});
-  c.textAlign='left';c.fillStyle=T.mut;c.font='12px Lexend,sans-serif';c.fillText('Blue dots: electrons',12,h-10);
+   c.fillStyle=T.ink;c.font='500 13px system-ui,sans-serif';c.textAlign='center';if(i===0&&mode==='s')c.fillText('Bulb 1',x,y-28);else{c.textAlign='right';c.fillText(`Bulb ${i+1}`,x-24,y+5)}});
+  c.textAlign='left';c.fillStyle=T.mut;c.font='12px system-ui,sans-serif';c.fillText('Blue dots: electrons',12,h-10);
  }}}});
 })();

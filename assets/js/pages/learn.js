@@ -1,5 +1,6 @@
 /* E-learning: course catalog, lessons, assignments, course editor, marking and reports. */
 (() => {
+const cc = c => (STEM.ui.subj(c.subject_id) || {}).color && c.subject_id ? STEM.ui.subj(c.subject_id).color : (c.color || '#1b3a8c');
 const ui = STEM.ui, { E, subj, fmtDate } = ui, store = () => STEM.store;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -22,11 +23,12 @@ STEM.coursesSummary = async () => {
     const pub = courses.filter(c => c.published); if (!pub.length) return '';
     const counts = await Promise.all(pub.map(c => store().getCourse(c.id).then(d => d.lessons.length).catch(() => 0)));
     return `<h3 class="sec">My courses</h3><div class="cgrid">${pub.map((c, i) => { const done = prog.filter(p => p.course_id === c.id).length;
-      return `<a class="ccard" href="#course-${E(c.id)}" style="--c:${E(c.color)}"><b>${E(c.title)}</b><small>${E(subj(c.subject_id).name)}${c.grade ? ' · ' + E(c.grade) : ''}</small>${ui.bar(done, counts[i], c.color)}<small>${done} of ${counts[i]} lessons done</small></a>`; }).join('')}</div>`;
+      return `<a class="ccard" href="#course-${E(c.id)}" style="--c:${E(cc(c))}">${STEM.logos.html(c.logo, cc(c), c.subject_id, 'logo')}<div class="cmeta"><small>${E(subj(c.subject_id).name)}${c.grade ? ' · ' + E(c.grade) : ''}</small><b>${E(c.title)}</b></div><div class="cfoot">${ui.bar(done, counts[i] || 1, cc(c))}<small>${done} of ${counts[i]} lessons done</small></div></a>`; }).join('')}</div>`;
   } catch (e) { return ''; }
 };
 
 /* ---------- Catalog ---------- */
+const learnFilter = { subject: '', grade: '', q: '' };
 STEM.pages.push({
   name: 'learn', match: r => r === 'learn' ? {} : null, roles: ['student', 'teacher', 'admin'],
   async render(el) {
@@ -35,12 +37,31 @@ STEM.pages.push({
     const wrap = el.querySelector('.band:last-child .wrap');
     const [courses, prog] = await Promise.all([store().listCourses(), store().myLessonProgress()]);
     const details = await Promise.all(courses.map(c => store().getCourse(c.id).catch(() => ({ lessons: [], assignments: [] }))));
-    wrap.innerHTML = `${staff ? '<div class="row end"><a class="btn y" href="#course-edit-new">+ New course</a></div>' : ''}
-      ${courses.length ? `<div class="cgrid big">${courses.map((c, i) => { const n = details[i].lessons.length, done = prog.filter(p => p.course_id === c.id).length;
-        return `<a class="ccard" href="#course-${E(c.id)}" style="--c:${E(c.color)}"><span class="ctop"></span><small>${E(subj(c.subject_id).name)}${c.grade ? ' · ' + E(c.grade) : ''}${c.published ? '' : ' · <b>Draft</b>'}</small><b>${E(c.title)}</b><span class="rsum" data-rsum="course:${E(c.id)}" data-title="${E(c.title)}"></span><span class="cdesc">${E(c.description)}</span>
-          <small>${n} lessons${details[i].assignments.length ? ` · ${details[i].assignments.length} assignment${details[i].assignments.length > 1 ? 's' : ''}` : ''}</small>${ui.bar(done, n, c.color)}<small>${done} of ${n} lessons done</small></a>`; }).join('')}</div>`
-        : `<p class="empty">No courses yet.${staff ? ' Create the first one.' : ''}</p>`}`;
-    STEM.stars.fill(wrap);
+    // Classified by subject (same colours as the labs) and grade, with search
+    const subjects = STEM.state.subjects.filter(sb => courses.some(c => c.subject_id === sb.id));
+    const general = courses.some(c => !subjects.some(sb => sb.id === c.subject_id));
+    const grades = [...new Set(courses.map(c => c.grade).filter(Boolean))].sort();
+    const st = learnFilter;
+    const card = (c, i) => { const n = details[i].lessons.length, done = prog.filter(p => p.course_id === c.id).length, col = cc(c);
+      return `<a class="ccard" href="#course-${E(c.id)}" style="--c:${E(col)}">${STEM.logos.html(c.logo, col, c.subject_id, 'logo')}<div class="cmeta"><small>${c.grade ? E(c.grade) : 'All grades'}${c.published ? '' : ' · <b>Draft</b>'}${done && done >= n ? ' · <b class="okc">Completed</b>' : done ? ' · In progress' : ''}</small><b>${E(c.title)}</b></div>
+        <span class="cdesc">${E(c.description)}</span><span class="rsum" data-rsum="course:${E(c.id)}" data-title="${E(c.title)}"></span>
+        <div class="cfoot"><small>${n} lesson${n === 1 ? '' : 's'}${details[i].assignments.length ? ` · ${details[i].assignments.length} assignment${details[i].assignments.length > 1 ? 's' : ''}` : ''}</small>${ui.bar(done, n || 1, col)}</div></a>`; };
+    const draw = () => {
+      const q = st.q.toLowerCase();
+      const pick = courses.map((c, i) => [c, i]).filter(([c]) => (!st.subject || (st.subject === '_' ? !subjects.some(sb => sb.id === c.subject_id) : c.subject_id === st.subject)) && (!st.grade || c.grade === st.grade) && (!q || (c.title + ' ' + c.description).toLowerCase().includes(q)));
+      const groups = subjects.map(sb => [sb, pick.filter(([c]) => c.subject_id === sb.id)]).concat(general ? [[{ id: '_', name: 'General', color: '#334155' }, pick.filter(([c]) => !subjects.some(sb => sb.id === c.subject_id))]] : []).filter(g => g[1].length);
+      wrap.querySelector('.cresults').innerHTML = groups.length ? groups.map(([sb, list]) => `<section class="cgroup" style="--c:${E(sb.color)}"><h3 class="cgh">${sb.id !== '_' ? STEM.logos.html('', sb.color, sb.id, 'logo sm') : ''}${E(sb.name)} <span>${list.length}</span></h3><div class="cgrid big">${list.map(([c, i]) => card(c, i)).join('')}</div></section>`).join('')
+        : `<p class="empty">${courses.length ? 'No courses match. Try another subject or grade.' : 'No courses yet.' + (staff ? ' Create the first one.' : '')}</p>`;
+      wrap.querySelectorAll('.cchips button').forEach(b => b.classList.toggle('on', b.dataset.s === st.subject));
+      STEM.stars.fill(wrap);
+    };
+    wrap.innerHTML = `<div class="cfilters"><div class="cchips chips" role="group" aria-label="Subject"><button data-s="">All subjects</button>${subjects.map(sb => `<button data-s="${E(sb.id)}" style="--c:${E(sb.color)}"><i style="background:${E(sb.color)}"></i>${E(sb.name)}</button>`).join('')}${general ? '<button data-s="_">General</button>' : ''}</div>
+      <div class="row"><input type="search" class="cq" placeholder="Search courses" aria-label="Search courses" value="${E(st.q)}">${grades.length ? `<select class="cgr" aria-label="Grade"><option value="">All grades</option>${grades.map(g => `<option ${g === st.grade ? 'selected' : ''}>${E(g)}</option>`).join('')}</select>` : ''}${staff ? '<a class="btn y" href="#course-edit-new">+ New course</a>' : ''}</div></div>
+      <div class="cresults"></div>`;
+    wrap.querySelectorAll('.cchips button').forEach(b => b.onclick = () => { st.subject = b.dataset.s; draw(); });
+    wrap.querySelector('.cq').oninput = e => { st.q = e.target.value; draw(); };
+    const g = wrap.querySelector('.cgr'); if (g) g.onchange = () => { st.grade = g.value; draw(); };
+    draw();
   }
 });
 
@@ -54,9 +75,9 @@ STEM.pages.push({
     const [prog, subs] = await Promise.all([store().myLessonProgress(), store().mySubmissions()]);
     const done = new Set(prog.filter(p => p.course_id === id).map(p => p.lesson_id)), next = lessons.find(l => !done.has(l.id)) || lessons[0];
     const sub = aid => subs.find(s => s.assignment_id === aid);
-    el.innerHTML = ui.band(E(c.title), `${E(subj(c.subject_id).name)}${c.grade ? ' · ' + E(c.grade) : ''}${c.published ? '' : ' · Draft'}`, c.color) + `<div class="band"><div class="wrap">
+    el.innerHTML = ui.band(E(c.title), `${E(subj(c.subject_id).name)}${c.grade ? ' · ' + E(c.grade) : ''}${c.published ? '' : ' · Draft'}`, cc(c)) + `<div class="band"><div class="wrap">
       <div class="row between"><a class="btn ghost" href="#learn">← All courses</a>${staff ? `<div class="row"><a class="btn ghost" href="#course-report-${E(id)}">Progress report</a><a class="btn" href="#course-edit-${E(id)}">Edit course</a><button class="btn ghost del">Delete</button></div>` : ''}</div>
-      <div class="coursehead"><div><p class="lead">${E(c.description)}</p><div class="row"><span class="rsum" data-rsum="course:${E(id)}" data-title="${E(c.title)}"></span>${staff ? '' : STEM.stars.button('course', id, c.title)}</div>${ui.bar(done.size, lessons.length, c.color)}<p class="note">${done.size} of ${lessons.length} lessons done</p></div>
+      <div class="coursehead"><div><p class="lead">${E(c.description)}</p><div class="row"><span class="rsum" data-rsum="course:${E(id)}" data-title="${E(c.title)}"></span>${staff ? '' : STEM.stars.button('course', id, c.title)}</div>${ui.bar(done.size, lessons.length, cc(c))}<p class="note">${done.size} of ${lessons.length} lessons done</p></div>
         ${next ? `<a class="btn y big" href="#lesson-${E(id)}-${E(next.id)}">${done.size ? 'Continue' : 'Start course'}</a>` : ''}</div>
       <h3 class="sec">Lessons</h3>
       <ol class="lessonlist">${lessons.map(l => `<li class="${done.has(l.id) ? 'done' : ''}"><a href="#lesson-${E(id)}-${E(l.id)}"><span class="lk">${done.has(l.id) ? '✓' : ''}</span><b>${E(l.title)}</b><small>${l.minutes} min${l.video_url ? ' · video' : ''}${l.lab_id ? ' · lab' : ''}${l.exam_id ? ' · exam' : ''}</small></a></li>`).join('') || '<li class="empty">No lessons yet.</li>'}</ol>
@@ -80,7 +101,7 @@ STEM.pages.push({
     const lab = l.lab_id && STEM.state.labs.find(x => x.id === l.lab_id);
     let exam = null; if (l.exam_id) { try { exam = (await store().listExams()).find(e => e.id === l.exam_id && (e.published || ui.isStaff())); } catch (e) {} }
     const vid = embedURL(l.video_url), prev = lessons[i - 1], next = lessons[i + 1];
-    el.innerHTML = `<div class="band lessonband" style="--c:${E(c.color)}"><div class="wrap lessonwrap">
+    el.innerHTML = `<div class="band lessonband" style="--c:${E(cc(c))}"><div class="wrap lessonwrap">
       <aside class="lside"><a href="#course-${E(cid)}" class="ctitle">← ${E(c.title)}</a><ol>${lessons.map(x => `<li class="${x.id === lid ? 'cur' : ''} ${done.has(x.id) ? 'done' : ''}"><a href="#lesson-${E(cid)}-${E(x.id)}"><span class="lk">${done.has(x.id) ? '✓' : ''}</span>${E(x.title)}</a></li>`).join('')}</ol></aside>
       <article class="lmain">
         <small class="muted">Lesson ${i + 1} of ${lessons.length} · ${l.minutes} min</small><h2>${E(l.title)}</h2>
@@ -109,7 +130,7 @@ STEM.pages.push({
   async render(el, { id }) {
     let d; try { d = await store().getAssignment(id); } catch (e) { el.innerHTML = ui.band('Assignment not found'); return; }
     const { assignment: a, course: c } = d;
-    const head = ui.band(E(a.title), `${E(c ? c.title : '')} · ${a.points} points${a.due_date ? ' · Due ' + fmtDate(a.due_date) : ''}`, c ? c.color : undefined);
+    const head = ui.band(E(a.title), `${E(c ? c.title : '')} · ${a.points} points${a.due_date ? ' · Due ' + fmtDate(a.due_date) : ''}`, c ? cc(c) : undefined);
     const back = c ? `<a class="btn ghost" href="#course-${E(c.id)}">← ${E(c.title)}</a>` : '';
     if (ui.isStaff()) {
       const [subs, people] = await Promise.all([store().submissionsFor(id), store().listProfiles()]);
@@ -157,7 +178,8 @@ STEM.pages.push({
         <label>Title<input name="title" required maxlength="120"></label>
         <label>Subject<select name="subject_id"><option value="">General</option>${STEM.state.subjects.map(s => `<option value="${E(s.id)}">${E(s.name)}</option>`).join('')}</select></label>
         <label>For grade<input name="grade" maxlength="30" placeholder="e.g. Grade 9–10"></label>
-        <label>Colour<input name="color" type="color"></label></div>
+        <input name="color" type="hidden"></div>
+        <div class="field"><span class="flabel">Course logo (the colour comes from the subject, like the labs)</span><div class="logobox"></div></div>
         <label>Short description<textarea name="description" rows="2" maxlength="500"></textarea></label>
         <label class="check"><input type="checkbox" name="published"> Published (students can see it)</label></form>
       <div class="row between"><h3 class="sec">Lessons</h3><button class="btn ghost addl">+ Add lesson</button></div><ol class="qedit les"></ol>
@@ -166,6 +188,8 @@ STEM.pages.push({
     </div></div>`;
     const f = el.querySelector('.cform');
     ['title', 'subject_id', 'grade', 'description', 'color'].forEach(k => f[k].value = c[k] || ''); f.published.checked = !!c.published;
+    const lp = STEM.logos.picker(el.querySelector('.logobox'), { logo: c.logo || '', color: cc(c), subjectId: c.subject_id, withColor: false });
+    f.subject_id.addEventListener('change', () => lp.setSubject(f.subject_id.value, cc({ subject_id: f.subject_id.value, color: c.color })));
     const labOpts = sel => `<option value="">None</option>${STEM.state.subjects.map(s => `<optgroup label="${E(s.name)}">${ui.labsOf(s.id, true).map(l => `<option value="${E(l.id)}" ${l.id === sel ? 'selected' : ''}>${E(l.title)}</option>`).join('')}</optgroup>`).join('')}`;
     const examOpts = sel => `<option value="">None</option>${exams.map(e => `<option value="${E(e.id)}" ${e.id === sel ? 'selected' : ''}>${E(e.title)}${e.published ? '' : ' (draft)'}</option>`).join('')}`;
     const move = (arr, i, d, draw) => { const j = i + d; if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; draw(); };
@@ -203,7 +227,7 @@ STEM.pages.push({
     el.querySelector('.addl').onclick = () => { lessons.push({ title: '', body: '', video_url: '', resources: '', lab_id: '', exam_id: null, minutes: 10 }); drawL(); el.querySelector('.les').lastElementChild.querySelector('.lt').focus(); };
     el.querySelector('.adda').onclick = () => { asg.push({ title: '', instructions: '', due_date: null, points: 10, published: true }); drawA(); el.querySelector('.asg').lastElementChild.querySelector('.at').focus(); };
     el.querySelector('.save').onclick = async () => {
-      const data = { id: id === 'new' ? null : id, title: f.title.value.trim(), subject_id: f.subject_id.value, grade: f.grade.value.trim(), description: f.description.value.trim(), color: f.color.value, published: f.published.checked, position: c.position || 0 };
+      const data = { id: id === 'new' ? null : id, title: f.title.value.trim(), subject_id: f.subject_id.value, grade: f.grade.value.trim(), description: f.description.value.trim(), color: cc({ subject_id: f.subject_id.value, color: c.color }), logo: lp.get().logo, published: f.published.checked, position: c.position || 0 };
       if (!data.title) { ui.toast('Give the course a title', 'bad'); f.title.focus(); return; }
       const ls = lessons.filter(l => (l.title || '').trim()), as = asg.filter(a => (a.title || '').trim());
       if (!ls.length) { ui.toast('Add at least one lesson with a title', 'bad'); return; }
@@ -224,11 +248,11 @@ STEM.pages.push({
     const rows = people.filter(p => p.role === 'student').map(p => { const lp = prog.filter(x => x.user_id === p.id && x.course_id === id), ss = subs.filter(s => s.user_id === p.id && aIds.has(s.assignment_id)), g = ss.filter(s => s.grade != null);
       const pts = g.reduce((t, s) => t + s.grade, 0), max = g.reduce((t, s) => t + ((assignments.find(a => a.id === s.assignment_id) || {}).points || 0), 0);
       return { p, done: lp.length, subs: ss.length, marked: g.length, pct: max ? Math.round(100 * pts / max) : null }; }).sort((a, b) => b.done - a.done || a.p.full_name.localeCompare(b.p.full_name));
-    el.innerHTML = ui.band(`Progress: ${E(c.title)}`, `${lessons.length} lessons · ${assignments.length} assignments`, c.color) + `<div class="band"><div class="wrap">
+    el.innerHTML = ui.band(`Progress: ${E(c.title)}`, `${lessons.length} lessons · ${assignments.length} assignments`, cc(c)) + `<div class="band"><div class="wrap">
       <div class="row between"><a class="btn ghost" href="#course-${E(id)}">← Course</a><button class="btn ghost csv">Download CSV</button></div>
       <div class="stats four"><div class="stat"><small>Students started</small><b>${rows.filter(r => r.done).length} / ${rows.length}</b></div><div class="stat"><small>Finished all lessons</small><b>${rows.filter(r => lessons.length && r.done >= lessons.length).length}</b></div><div class="stat"><small>Assignments submitted</small><b>${subs.filter(s => aIds.has(s.assignment_id)).length}</b></div><div class="stat"><small>Waiting to be marked</small><b>${subs.filter(s => aIds.has(s.assignment_id) && s.grade == null).length}</b></div></div>
       ${ui.table([{ h: 'Student', v: r => `<a href="#student-${E(r.p.id)}">${E(r.p.full_name)}</a>` }, { h: 'Grade', v: r => E(r.p.grade) },
-        { h: 'Lessons done', v: r => `${ui.bar(r.done, lessons.length || 1, c.color)}<small>${r.done} / ${lessons.length}</small>` },
+        { h: 'Lessons done', v: r => `${ui.bar(r.done, lessons.length || 1, cc(c))}<small>${r.done} / ${lessons.length}</small>` },
         { h: 'Assignments', v: r => `${r.subs} / ${assignments.length}${r.marked ? ` (${r.marked} marked)` : ''}`, cls: 'num' }, { h: 'Assignment score', v: r => r.pct == null ? '—' : r.pct + '%', cls: 'num' }], rows, 'No students yet.')}
       ${assignments.length ? `<h3 class="sec">Mark assignments</h3><div class="alist">${assignments.map(a => `<a class="acard" href="#assignment-${E(a.id)}"><b>${E(a.title)}</b><small>${subs.filter(s => s.assignment_id === a.id).length} submitted · ${subs.filter(s => s.assignment_id === a.id && s.grade == null).length} to mark</small></a>`).join('')}</div>` : ''}
     </div></div>`;

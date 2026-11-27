@@ -16,7 +16,7 @@ SIMS.push({id:'graph-transformer',subject:'math',title:'Graph transformer',level
  const cv=$('canvas',el);cv.onpointermove=e=>{const r=cv.getBoundingClientRect();hover=(e.clientX-r.left)/r.width};cv.onpointerleave=()=>{hover=null;$('.pt',el).textContent='Move over the graph to read points.'};
  return{frame(){const{c,w,h}=fit(cv);c.clearRect(0,0,w,h);const xr=10,sc=w/(2*xr),yr=h/2/sc,X=x=>w/2+x*sc,Y=y=>h/2-y*sc;
   c.lineWidth=1;c.strokeStyle=T.ink;c.globalAlpha=.1;for(let i=-xr;i<=xr;i++){c.beginPath();c.moveTo(X(i),0);c.lineTo(X(i),h);c.stroke()}for(let j=Math.ceil(-yr);j<=yr;j++){c.beginPath();c.moveTo(0,Y(j));c.lineTo(w,Y(j));c.stroke()}c.globalAlpha=.6;c.lineWidth=1.5;c.beginPath();c.moveTo(0,h/2);c.lineTo(w,h/2);c.moveTo(w/2,0);c.lineTo(w/2,h);c.stroke();c.globalAlpha=1;
-  c.fillStyle=T.mut;c.font='11px Lexend,sans-serif';c.textAlign='center';for(let i=-xr+2;i<xr;i+=2)if(i)c.fillText(i,X(i),h/2+14);
+  c.fillStyle=T.mut;c.font='11px system-ui,sans-serif';c.textAlign='center';for(let i=-xr+2;i<xr;i+=2)if(i)c.fillText(i,X(i),h/2+14);
   const plot=(fn,col,wd,dash)=>{c.strokeStyle=col;c.lineWidth=wd;c.setLineDash(dash);c.beginPath();let pen=false,py=0;for(let px=0;px<=w;px++){const x=(px-w/2)/sc,y=fn(x),sy=Y(y);if(!isFinite(y)||Math.abs(sy-py)>h&&pen){pen=false;if(!isFinite(y))continue}pen?c.lineTo(px,sy):c.moveTo(px,sy);pen=true;py=sy}c.stroke();c.setLineDash([])};
   plot(FN[fk],T.mut,2,[5,5]);plot(G,'#3d6fe6',3.5,[]);
   if(hover!=null){const x=(hover*w-w/2)/sc,y=G(x);if(isFinite(y)){c.fillStyle='#e5483a';c.beginPath();c.arc(X(x),Y(y),6,0,7);c.fill();$('.pt',el).textContent=`Point: (${x.toFixed(2)}, ${y.toFixed(2)})`}}

@@ -27,7 +27,7 @@ SIMS.push({id:'pendulum-energy',subject:'physics',title:'Pendulum and energy',le
   // energy bars
   const hgt=L*(1-Math.cos(th)),PE=m*Gv*hgt,KE=.5*m*(om*L)**2,TOT=m*Gv*L*(1-Math.cos(g('amp')*Math.PI/180))||1;
   const bars=[['KE',KE,'#e5483a'],['PE',PE,'#3d6fe6'],['Total',KE+PE,'#2c9a59']],x0=w-bw-10,bh=h-80;
-  c.font='12px Lexend,sans-serif';c.textAlign='center';
+  c.font='12px system-ui,sans-serif';c.textAlign='center';
   bars.forEach(([n,v,col],i)=>{const x=x0+i*(bw/3)+6,bwid=bw/3-12,H=Math.min(1,v/TOT)*bh;c.fillStyle=T.card;c.fillRect(x,30,bwid,bh);c.fillStyle=col;c.fillRect(x,30+bh-H,bwid,H);c.fillStyle=T.ink;c.fillText(n,x+bwid/2,h-34);c.fillText(v.toFixed(2)+' J',x+bwid/2,h-18)});
   c.textAlign='left';c.fillStyle=T.mut;c.fillText('Energy',x0+6,20)
  }}}});

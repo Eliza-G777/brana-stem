@@ -15,6 +15,6 @@ SIMS.push({id:'predator-prey',subject:'biology',title:'Predators and prey',level
   $('.x',el).textContent=Math.round(x);$('.y',el).textContent=Math.round(y);
   const cv=$('canvas',el),{c,w,h}=fit(cv);c.clearRect(0,0,w,h);const L=40,B=h-26,mx=Math.max(20,...hist.map(p=>Math.max(p[0],p[1])))*1.1;
   c.strokeStyle=T.ink;c.globalAlpha=.15;c.lineWidth=1;for(let k=0;k<=4;k++){const yy=B-(B-14)*k/4;c.beginPath();c.moveTo(L,yy);c.lineTo(w-10,yy);c.stroke()}c.globalAlpha=1;
-  c.fillStyle=T.mut;c.font='12px Lexend,sans-serif';c.textAlign='right';for(let k=0;k<=4;k++)c.fillText(Math.round(mx*k/4),L-6,B-(B-14)*k/4+4);c.textAlign='center';c.fillText('time →',w/2,h-6);
+  c.fillStyle=T.mut;c.font='12px system-ui,sans-serif';c.textAlign='right';for(let k=0;k<=4;k++)c.fillText(Math.round(mx*k/4),L-6,B-(B-14)*k/4+4);c.textAlign='center';c.fillText('time →',w/2,h-6);
   const sx=(w-L-10)/700;[[0,'#e9a400'],[1,'#e5483a']].forEach(([j,col])=>{c.strokeStyle=col;c.lineWidth=3;c.beginPath();hist.forEach((p,i)=>{const X=L+i*sx,Y=B-(B-14)*p[j]/mx;i?c.lineTo(X,Y):c.moveTo(X,Y)});c.stroke()})}}}});
 })();

@@ -35,7 +35,7 @@ create table if not exists public.app_settings (
 );
 alter table public.app_settings enable row level security;
 drop policy if exists "settings read" on public.app_settings;
-create policy "settings read" on public.app_settings for select using (auth.uid() is not null and (key <> 'teacher_code' or public.is_admin()));
+create policy "settings read" on public.app_settings for select using (key = 'about' or (auth.uid() is not null and (key <> 'teacher_code' or public.is_admin())));
 drop policy if exists "settings admin" on public.app_settings;
 create policy "settings admin" on public.app_settings for all using (public.is_admin()) with check (public.is_admin());
 insert into public.app_settings (key, value) values

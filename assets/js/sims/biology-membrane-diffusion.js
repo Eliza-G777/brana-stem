@@ -20,5 +20,5 @@ SIMS.push({id:'membrane-diffusion',subject:'biology',title:'Diffusion through a 
    if(nx+p.r>mid-4&&nx-p.r<mid+4){const off=((ny-top)%sp+sp)%sp-sp/2;if(2*p.r>gap||Math.abs(off)>gap/2){p.a=Math.PI-p.a;nx=p.x}}
    p.x=nx;p.y=ny;(p.big?l:s)[p.x<mid?0:1]++;c.fillStyle=p.big?'#e5483a':'#3d6fe6';c.beginPath();c.arc(p.x,p.y,p.r,0,7);c.fill()});
   if((tick=(tick+1)%10)===0){$('.sm',el).textContent=s[0]+' | '+s[1];$('.lg',el).textContent=l[0]+' | '+l[1]}
-  c.fillStyle=T.mut;c.font='12px Lexend,sans-serif';c.textAlign='center';c.fillText('Inside cell',mid/2,16);c.fillText('Outside cell',mid*1.5,16)}}}});
+  c.fillStyle=T.mut;c.font='12px system-ui,sans-serif';c.textAlign='center';c.fillText('Inside cell',mid/2,16);c.fillText('Outside cell',mid*1.5,16)}}}});
 })();

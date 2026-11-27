@@ -9,18 +9,29 @@ STEM.onLeave = STEM.onLeave || [];
 /* ---------- Menus ---------- */
 STEM.renderNav = () => {
   const u = STEM.state.user;
-  $('#nav').innerHTML = `<a href="#home">Home</a>` + STEM.state.subjects.filter(s => s.published !== false).map(s => `<a href="#${E(s.id)}"><i style="background:${E(s.color)}"></i>${E(s.name)}</a>`).join('') + `<a href="#club">Club</a>`;
+  $('#nav').innerHTML = `<a href="#home">Home</a>` + STEM.state.subjects.filter(s => s.published !== false).map(s => `<a href="#${E(s.id)}" style="--cur:${E(s.color)}"><i style="background:${E(s.color)}"></i>${E(s.name)}</a>`).join('') + `<a href="#about">About</a>`;
+  requestAnimationFrame(STEM.fitNav);
   $('#acctBtn').innerHTML = u ? `<a class="btn y sm" href="#dashboard">${E((u.full_name || u.username).split(' ')[0])}</a>` : `<a class="btn y sm" href="#login">Log in</a>`;
   const links = !u ? [] : u.role === 'pending' ? [['dashboard', 'My account'], ['code', 'Python playground']] : u.role === 'student'
-    ? [['dashboard', 'My progress'], ['classes', 'Classes'], ['learn', 'Courses'], ['exams', 'Exams'], ['ai', 'AI Studio'], ['certificates', 'Certificates']]
-    : [['dashboard', 'Overview'], ['classes', 'Classes'], ['students', 'Students'], ['learn', 'Courses'], ['exams', 'Exam builder'], ['ai', 'AI Studio'], ['admin', u.role === 'admin' ? 'Admin' : 'Notices']];
+    ? [['dashboard', 'My progress'], ['classes', 'Classes'], ['learn', 'Courses'], ['exams', 'Exams'], ['ai', 'AI Studio'], ['certificates', 'Certificates'], ['profile', 'My profile']]
+    : [['dashboard', 'Overview'], ['classes', 'Classes'], ['students', 'Students'], ['learn', 'Courses'], ['exams', 'Exam builder'], ['ai', 'AI Studio'], ['admin', u.role === 'admin' ? 'Admin' : 'Notices'], ['profile', 'Profile']];
   $('#acct').hidden = !u;
   $('#acct').innerHTML = u ? `<div class="wrap"><span class="who">${E(u.full_name || u.username)} <small>${E(u.role)}${u.grade ? ' · ' + E(u.grade) : ''}</small></span><nav>${links.map(([h, t]) => `<a href="#${h}">${t}</a>`).join('')}<button class="linkbtn out">Log out</button></nav></div>` : '';
   const out = $('#acct .out'); if (out) out.onclick = async () => { await store.signOut(); ui.toast('Logged out'); location.hash = 'home'; };
   if (STEM.renderTabbar) STEM.renderTabbar();
   STEM.renderDrawer(u, links);
+  if (STEM.renderFooter) STEM.renderFooter();
   $('#heroCtas').innerHTML = (u ? `<a class="btn y" href="#dashboard">My dashboard</a>` : `<a class="btn y" href="#login">Log in</a>`) + STEM.state.subjects.filter(s => s.published !== false).slice(0, 4).map(s => `<a class="btn ghost" href="#${E(s.id)}">${E(s.name)}</a>`).join('');
 };
+
+/* ---------- Keep the top menu on one line: if the links still do not fit (long names, Amharic, many subjects), use the ☰ menu */
+STEM.fitNav = () => {
+  const root = document.documentElement, nav = $('#nav'); if (!nav) return;
+  root.classList.remove('navtight');
+  if (innerWidth < 1024) return;
+  if (nav.scrollWidth > nav.clientWidth + 2) root.classList.add('navtight');
+};
+addEventListener('resize', () => { clearTimeout(STEM._fitT); STEM._fitT = setTimeout(STEM.fitNav, 80); });
 
 /* ---------- Menu drawer (the ☰ button on smaller screens) ---------- */
 const drawer = $('#drawer'), back = document.querySelector('.drawerback'), menuBtn = document.querySelector('.menubtn');
@@ -33,7 +44,8 @@ STEM.renderDrawer = (u, links) => {
     <p class="dlabel">Labs</p><nav class="dlinks">
       <a href="#home"><i style="background:var(--blue)"></i>Home</a>
       ${subjects.map(s => `<a href="#${E(s.id)}"><i style="background:${E(s.color)}"></i>${E(s.name)}</a>`).join('')}
-      <a href="#club"><i style="background:#e5483a"></i>Club</a></nav>
+      <a href="#about"><i style="background:var(--gold)"></i>About us</a>
+      <a href="#club"><i style="background:#e5483a"></i>Club notices</a></nav>
     <p class="dlabel">Settings</p>
     <div class="dset"><span>Language</span><button class="btn ghost sm langbtn" data-noi18n lang="am">${STEM.i18n && STEM.i18n.lang === 'am' ? 'English' : 'አማርኛ'}</button></div>
     <div class="dset"><span>Day / night</span><button class="btn ghost sm themebtn" aria-label="Switch day or night mode">☾</button></div>
@@ -76,7 +88,7 @@ let routeNo = 0;
 STEM.route = async (opts = {}) => {
   const no = ++routeNo;
   STEM.onLeave.forEach(f => { try { f(); } catch (e) {} });
-  STEM.tracker.stop(); STEM.activeSims = [];
+  STEM.tracker.stop(); STEM.activeSims = []; STEM.themeDirty = true;
   if (STEM.tutor) STEM.tutor.hideAll();
   if (!opts.keepModal) document.querySelectorAll('.modal').forEach(m => m.remove());
   const r = decodeURIComponent((location.hash || '#home').slice(1)) || 'home';
@@ -127,10 +139,16 @@ await STEM.route();
 STEM.i18n.set(STEM.i18n.lang);
 
 /* ---------- Animation loop for the simulations ---------- */
-let last = 0;
+// Only labs that are on the screen are drawn, so a page with many labs stays smooth on school computers and phones.
+let last = 0, themeTick = 0;
+STEM.themeDirty = true;
 const loop = t => {
   const dt = Math.min(.05, last ? (t - last) / 1000 : 0); last = t;
-  if (STEM.activeSims && STEM.activeSims.length) { readTheme(); for (const s of STEM.activeSims) if (s.frame) { try { s.frame(dt); } catch (e) {} } }
+  const sims = STEM.activeSims;
+  if (sims && sims.length) {
+    if (STEM.themeDirty || ++themeTick > 90) { readTheme(); STEM.themeDirty = false; themeTick = 0; }
+    for (const s of sims) if (s.frame && s.__vis !== false) { try { s.frame(dt); } catch (e) { if (!s.__err) { s.__err = 1; console.error(e); } } }
+  }
   requestAnimationFrame(loop);
 };
 requestAnimationFrame(loop);

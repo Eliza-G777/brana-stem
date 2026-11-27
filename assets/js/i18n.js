@@ -169,6 +169,28 @@ Object.assign(AM, {
   'School teacher code:': 'የትምህርት ቤቱ የመምህራን ኮድ፡', 'New code': 'አዲስ ኮድ', 'Copy': 'ቅዳ',
   'Menu': 'ምናሌ', 'Open menu': 'ምናሌ ክፈት', 'Close menu': 'ምናሌ ዝጋ', 'My space': 'የኔ ቦታ', 'Labs': 'ቤተ ሙከራዎች', 'Settings': 'ቅንብሮች', 'Language': 'ቋንቋ', 'Day / night': 'ቀን / ማታ', 'App': 'መተግበሪያ', 'Sign up': 'ይመዝገቡ', 'teacher (waiting for approval)': 'መምህር (ፈቃድ በመጠበቅ ላይ)'
 });
+Object.assign(AM, {
+  'About': 'ስለ እኛ', 'About us': 'ስለ እኛ', 'About Brana STEM': 'ስለ ብራና STEM', 'The STEM Club of Dangila General Secondary School': 'የዳንግላ አጠቃላይ ሁለተኛ ደረጃ ትምህርት ቤት STEM ክበብ',
+  'Our mission': 'ተልዕኳችን', 'Club leaders': 'የክበቡ መሪዎች', 'Teacher advisors': 'አማካሪ መምህራን', 'Members': 'አባላት', 'Join the club': 'ክበቡን ይቀላቀሉ', 'Create an account': 'መለያ ይፍጠሩ', 'Edit this page': 'ይህን ገጽ ያስተካክሉ',
+  'School': 'ትምህርት ቤት', 'Where': 'ቦታ', 'We meet': 'የምንገናኘው', 'Founded': 'የተመሰረተው', 'Email': 'ኢሜል', 'Phone': 'ስልክ',
+  'Labs': 'ቤተ ሙከራዎች', 'Club': 'ክበብ', 'Contact': 'አድራሻ', 'About us and team': 'ስለ እኛ እና ቡድኑ', 'Notices and join the club': 'ማስታወቂያዎች እና መቀላቀል', 'Check a certificate': 'ሰርተፊኬት ያረጋግጡ', 'Guide': 'መመሪያ', 'Site setup': 'የድረ-ገጹ ዝግጅት', 'Meet the team →': 'ቡድኑን ይተዋወቁ →',
+  'Interactive STEM labs': 'በይነተገናኝ የSTEM ቤተ ሙከራዎች', 'Learn science by doing it.': 'ሳይንስን በመሥራት ይማሩ።',
+  'Run real experiments on screen, design circuits and 3D parts, write code, and see maths move. Track your progress, take exams and earn certificates.': 'እውነተኛ ሙከራዎችን በስክሪን ያድርጉ፣ ወረዳዎችንና 3D ክፍሎችን ይንደፉ፣ ኮድ ይጻፉ፣ ሒሳብ ሲንቀሳቀስ ይመልከቱ። እድገትዎን ይከታተሉ፣ ፈተና ይውሰዱ፣ ሰርተፊኬት ያግኙ።',
+  'interactive labs': 'በይነተገናኝ ቤተ ሙከራዎች', 'subjects': 'ትምህርቶች', 'project studios': 'የፕሮጀክት ስቱዲዮዎች', 'Offline': 'ከመስመር ውጭ', 'works without internet': 'ያለ ኢንተርኔት ይሠራል',
+  'Explore the subjects': 'ትምህርቶቹን ያስሱ', 'Each subject has its own lab benches, from quick experiments to full projects.': 'እያንዳንዱ ትምህርት ከአጭር ሙከራ እስከ ሙሉ ፕሮጀክት የራሱ ቤተ ሙከራ አለው።',
+  'Project studios': 'የፕሮጀክት ስቱዲዮዎች', 'Make your own work, save it as a project and show it on your profile.': 'የራስዎን ሥራ ይሥሩ፣ እንደ ፕሮጀክት ያስቀምጡ እና በመገለጫዎ ላይ ያሳዩ።',
+  'Earn certificates': 'ሰርተፊኬቶችን ያግኙ', 'Notice board': 'የማስታወቂያ ሰሌዳ', 'All notices and forms →': 'ሁሉም ማስታወቂያዎችና ቅጾች →', 'All labs': 'ሁሉም ቤተ ሙከራዎች',
+  'All': 'ሁሉም', 'Electricity': 'ኤሌክትሪክ', 'Mechanics': 'መካኒክስ', 'Reactions': 'ኬሚካላዊ ግብረመልሶች', 'Acids and bases': 'አሲዶችና ቤዞች', 'Organic chemistry': 'ኦርጋኒክ ኬሚስትሪ', 'Human body': 'የሰው አካል', 'Cells and molecules': 'ሴሎችና ሞለኪውሎች', 'Ecology': 'ስነ-ምህዳር', 'Functions': 'ፋንክሽኖች', 'Trigonometry': 'ትሪጎኖሜትሪ', 'Probability': 'ፕሮባቢሊቲ', 'Calculus': 'ካልኩለስ', 'More labs': 'ሌሎች ቤተ ሙከራዎች', 'Project studio': 'የፕሮጀክት ስቱዲዮ',
+  'Missions': 'ተልዕኮዎች', 'Data log': 'የመረጃ መዝገብ', 'Download CSV': 'CSV አውርድ', 'Clear': 'አጽዳ', 'Nothing recorded yet.': 'እስካሁን ምንም አልተመዘገበም።', 'Record trial': 'ሙከራውን መዝግብ', 'Record': 'መዝግብ',
+  'New project': 'አዲስ ፕሮጀክት', 'Not saved yet': 'ገና አልተቀመጠም', 'Log in to save your work': 'ሥራዎን ለማስቀመጥ ይግቡ', 'Log in to save': 'ለማስቀመጥ ይግቡ', 'New': 'አዲስ', 'Open': 'ክፈት', 'Save project': 'ፕሮጀክቱን አስቀምጥ', 'Share': 'አጋራ',
+  'Lab view': 'የቤተ ሙከራ እይታ', 'Molecule view': 'የሞለኪውል እይታ', 'Lab bench': 'የቤተ ሙከራ ጠረጴዛ', 'Particle view': 'የቅንጣት እይታ', 'Range view': 'የተኩስ ሜዳ', 'Vectors and energy': 'ቬክተሮችና ኃይል', 'Function view': 'የፋንክሽን እይታ', 'Car on a track': 'መኪና በመንገድ ላይ',
+  '3D model': '3D ሞዴል', 'Engineering drawing': 'የምህንድስና ስዕል', 'Structural formula': 'የመዋቅር ቀመር', 'Ball and stick': 'ኳስና ዘንግ', 'Calculus solver': 'የካልኩለስ መፍቻ', 'Gradient descent': 'ግራዲየንት ዲሰንት',
+  'My profile': 'የኔ መገለጫ', 'Profile': 'መገለጫ', 'Save profile': 'መገለጫውን አስቀምጥ', 'View my CV': 'የኔን CV ይመልከቱ', 'Copy share link': 'የማጋሪያ አገናኙን ቅዳ', 'Copy link': 'አገናኙን ቅዳ', 'Print or save as PDF': 'አትም ወይም PDF አድርገህ አስቀምጥ', 'Edit': 'አስተካክል',
+  'Choose a photo': 'ፎቶ ይምረጡ', 'Remove': 'አስወግድ', 'My projects': 'የኔ ፕሮጀክቶች', 'On my CV': 'በCVዬ ላይ', 'Skills': 'ክህሎቶች', 'Interests': 'ፍላጎቶች', 'Projects': 'ፕሮጀክቶች', 'Certificates': 'ሰርተፊኬቶች', 'Links': 'አገናኞች',
+  'labs completed': 'የተጠናቀቁ ቤተ ሙከራዎች', 'exams passed': 'ያለፉ ፈተናዎች', 'certificates': 'ሰርተፊኬቶች', 'projects': 'ፕሮጀክቶች',
+  'About & team': 'ስለ እኛ እና ቡድን', 'Add a person': 'ሰው ጨምር', 'About the club': 'ስለ ክበቡ', 'Team: leaders, advisors and members': 'ቡድን፡ መሪዎች፣ አማካሪዎችና አባላት',
+  'All subjects': 'ሁሉም ትምህርቶች', 'All grades': 'ሁሉም ክፍሎች', 'Search courses': 'ኮርሶችን ይፈልጉ', 'General': 'አጠቃላይ', 'Logo and colour': 'አርማና ቀለም', 'Upload a picture': 'ምስል ይጫኑ', 'Use the subject icon': 'የትምህርቱን ምልክት ተጠቀም'
+});
 PATTERNS.push([/^💬 (\d+) comments?$/, '💬 $1 አስተያየቶች'], [/^★ Your rating: (\d)$/, '★ የእርስዎ ደረጃ፡ $1'], [/^Rate (.+)$/, '$1 ደረጃ ይስጡ'], [/^Ratings: (.+)$/, 'ደረጃዎች፡ $1'], [/^Welcome, (.+)$/, 'እንኳን ደህና መጡ፣ $1']);
 
 const SKIP = 'script,style,textarea,pre,code,.ed,.console,.tmsgs,.certificate,[data-noi18n],.notice h3,.notice p,input';
@@ -176,8 +198,9 @@ const ATTRS = ['placeholder', 'aria-label', 'title'];
 let lang = 'en';
 try { lang = localStorage.getItem('dscLang') || 'en'; } catch (e) {}
 
+const NUMERIC = /^[\s\d.,:;%+\-−–×÷=°()]*\d[\s\d.,:;%+\-−–×÷=°()]*(?:[a-zA-ZΩµμ]{1,3}(?:\/[a-zA-Z]{1,3})?[²³]?)?$/; // plain numbers like 20.0 Ω or 9.8 m/s² need no translation
 const tr = s => {
-  const k = s.trim(); if (!k) return null;
+  const k = s.trim(); if (!k || NUMERIC.test(k)) return null;
   if (Object.prototype.hasOwnProperty.call(AM, k)) return AM[k];
   for (const [re, out] of PATTERNS) { const m = re.exec(k); if (m) return out.replace(/\$(\d)/g, (_, i) => AM[m[i]] || m[i]); }
   return null;
@@ -219,6 +242,7 @@ STEM.i18n = {
     if (lang === 'am') { walk(document.body); obs.observe(document.body, { childList: true, subtree: true }); }
     else { obs.disconnect(); restore(); }
     document.querySelectorAll('.langbtn').forEach(b => b.textContent = lang === 'am' ? 'English' : 'አማርኛ');
+    if (STEM.fitNav) requestAnimationFrame(STEM.fitNav);
   },
   dict: AM
 };
@@ -226,7 +250,7 @@ STEM.i18n = {
 /* ---------- Day / night mode ---------- */
 let theme = 'auto';
 try { theme = localStorage.getItem('dscTheme') || 'auto'; } catch (e) {}
-const applyTheme = () => {
+const applyTheme = () => { STEM.themeDirty = true;
   const root = document.documentElement;
   if (theme === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', theme);
   const dark = theme === 'dark' || (theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);

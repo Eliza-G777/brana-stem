@@ -1,5 +1,5 @@
 /* Brana STEM offline support (service worker). Made by tools_build_sw.py from sw.template.js: edit the template, not sw.js.
-   - Pages and site files: try the internet first (so updates show at once), use the saved copy when offline or very slow.
+   - Pages and site files: shown at once from the saved copy, while the newest copy is fetched in the background for next time.
    - Fonts, the Python engine and the database library come from versioned links, so the saved copy is used first.
    - Logins, the database, the AI tutor and /api calls are never saved. */
 const VERSION = '__VERSION__';
@@ -14,19 +14,28 @@ self.addEventListener('activate', e => {
 });
 self.addEventListener('message', e => { if (e.data === 'skipWaiting') self.skipWaiting(); });
 
-const timeout = (ms) => new Promise((_, no) => setTimeout(() => no(new Error('slow')), ms));
-async function networkFirst(req) {
-  const cache = await caches.open(CACHE);
+// Fast on slow internet: answer from the saved copy at once, then quietly fetch the newest copy for next time
+// ("stale-while-revalidate"). When the site itself has changed, open pages are told so they can offer "Update now".
+async function fresh(req, cache, cached) {
   try {
-    const res = await Promise.race([fetch(req), timeout(req.mode === 'navigate' ? 6000 : 8000)]);
-    if (res && res.ok && res.type === 'basic') cache.put(req, res.clone());
+    const res = await fetch(req, { cache: 'no-cache' });
+    if (res && res.ok && res.type === 'basic') {
+      if (req.mode === 'navigate' && cached) {
+        const [a, b] = await Promise.all([cached.clone().text(), res.clone().text()]);
+        if (a !== b) (await self.clients.matchAll()).forEach(c => c.postMessage('brana-updated'));
+      }
+      await cache.put(req.mode === 'navigate' ? '/index.html' : req, res.clone());
+    }
     return res;
-  } catch (err) {
-    const hit = await cache.match(req, { ignoreSearch: req.mode === 'navigate' });
-    if (hit) return hit;
-    if (req.mode === 'navigate') return (await cache.match('/index.html')) || (await cache.match('/')) || Response.error();
-    throw err;
-  }
+  } catch (e) { return null; }
+}
+async function staleWhileRevalidate(e) {
+  const req = e.request, cache = await caches.open(CACHE);
+  const cached = req.mode === 'navigate' ? (await cache.match('/index.html')) || (await cache.match('/')) : await cache.match(req, { ignoreSearch: /\.(js|css|png|svg|json|webmanifest)$/.test(new URL(req.url).pathname) });
+  const update = fresh(req, cache, cached);
+  if (cached) { e.waitUntil(update); return cached; }
+  const res = await update;
+  return res || (req.mode === 'navigate' ? Response.error() : new Response('', { status: 504 }));
 }
 async function cacheFirst(req) {
   const cache = await caches.open(CDN);
@@ -42,7 +51,8 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
   if (url.origin === location.origin) {
     if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/.netlify/')) return;
-    e.respondWith(networkFirst(req));
+    if (req.mode === 'navigate' && url.pathname !== '/' && url.pathname !== '/index.html') { e.respondWith(fetch(req).catch(() => caches.match('/index.html'))); return; }
+    e.respondWith(staleWhileRevalidate(e));
     return;
   }
   const versioned = (url.host === 'cdn.jsdelivr.net' && /@\d|\/v\d/.test(url.pathname)) || url.host === 'fonts.gstatic.com';

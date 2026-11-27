@@ -39,7 +39,7 @@ STEM.pages.push({
     const wrap = el.querySelector('.band:last-child .wrap');
     const classes = await store().listClasses();
     wrap.innerHTML = `<div class="row between">${staff ? '<button class="btn y newc">+ New class</button>' : '<span></span>'}<form class="row joinf"><input class="jc" placeholder="Class code" maxlength="8" autocapitalize="characters" aria-label="Class code" spellcheck="false"><button class="btn">Join class</button></form></div>
-      ${classes.length ? `<div class="classgrid">${classes.map(c => `<a class="classcard" href="#class-${E(c.id)}" style="--c:${E(c.color)}"><div class="cbanner"><b>${E(c.name)}</b><small>${E(subj(c.subject_id).name)}${c.grade ? ' · ' + E(c.grade) : ''}</small></div><div class="cbody"><span>${c.member_count} student${c.member_count === 1 ? '' : 's'}</span><span class="rsum" data-rsum="class:${E(c.id)}" data-title="${E(c.name)}"></span>${staff ? `<span class="code">Code <b>${E(c.code)}</b></span>` : ''}${c.archived ? '<span class="badge soft">Archived</span>' : ''}</div></a>`).join('')}</div>`
+      ${classes.length ? `<div class="classgrid">${classes.map(c => `<a class="classcard" href="#class-${E(c.id)}" style="--c:${E(c.color)}"><div class="cbanner">${STEM.logos.html(c.logo, c.color, c.subject_id, 'logo')}<div><b>${E(c.name)}</b><small>${c.subject_id ? `<i style="background:${E(subj(c.subject_id).color)}"></i>${E(subj(c.subject_id).name)}` : 'General'}${c.grade ? ' · ' + E(c.grade) : ''}</small></div></div><div class="cbody"><span>${c.member_count} student${c.member_count === 1 ? '' : 's'}</span><span class="rsum" data-rsum="class:${E(c.id)}" data-title="${E(c.name)}"></span>${staff ? `<span class="code">Code <b>${E(c.code)}</b></span>` : ''}${c.archived ? '<span class="badge soft">Archived</span>' : ''}</div></a>`).join('')}</div>`
         : `<p class="empty">${staff ? 'No classes yet. Create your first class.' : 'You are not in a class yet. Ask your teacher for the class code and type it above.'}</p>`}`;
     wrap.querySelector('.joinf').onsubmit = async e => { e.preventDefault(); const v = wrap.querySelector('.jc').value.trim(); if (!v) return;
       try { const c = await store().joinClass(v); ui.toast(`You joined ${c.name}`); location.hash = 'class-' + c.id; } catch (er) { ui.toast(ui.err(er), 'bad'); } };
@@ -49,19 +49,21 @@ STEM.pages.push({
 });
 
 function classDialog(c) {
-  const isNew = !c; c = c || { name: '', subject_id: STEM.state.subjects[0] ? STEM.state.subjects[0].id : '', grade: '', description: '', color: '#0e6b5c' };
+  const isNew = !c; const s0 = STEM.state.subjects[0]; c = c || { name: '', subject_id: s0 ? s0.id : '', grade: '', description: '', color: s0 ? s0.color : '#1b3a8c', logo: '' };
   const m = ui.modal(`<h3>${isNew ? 'New class' : 'Edit class'}</h3><form class="stackform">
     <label>Class name<input name="name" required maxlength="80" placeholder="e.g. Grade 10 Physics, Section B" value="${E(c.name)}"></label>
     <div class="grid2"><label>Subject<select name="subject_id"><option value="">General</option>${STEM.state.subjects.map(s => `<option value="${E(s.id)}" ${s.id === c.subject_id ? 'selected' : ''}>${E(s.name)}</option>`).join('')}</select></label>
     <label>Grade<select name="grade"><option value="">Any</option>${ui.grades.map(g => `<option ${g === c.grade ? 'selected' : ''}>${g}</option>`).join('')}</select></label></div>
     <label>Description (optional)<textarea name="description" rows="2" maxlength="400">${E(c.description)}</textarea></label>
-    <label>Colour<input name="color" type="color" value="${E(c.color)}"></label>
+    <div class="field"><span class="flabel">Logo and colour</span><div class="logobox"></div></div>
     ${isNew ? '' : `<label class="check"><input type="checkbox" name="leaderboard" ${c.leaderboard !== false ? 'checked' : ''}> Show the class leaderboard to students</label>
     <label class="check"><input type="checkbox" name="archived" ${c.archived ? 'checked' : ''}> Archived (hidden from joining; students can still see it)</label>`}
     <div class="row end"><button type="button" class="btn ghost c">Cancel</button><button class="btn y">${isNew ? 'Create class' : 'Save'}</button></div></form>`);
   const f = m.el.querySelector('form'); m.el.querySelector('.c').onclick = m.close;
-  f.onsubmit = async e => { e.preventDefault();
-    const d = { ...(isNew ? {} : { id: c.id }), name: f.name.value.trim(), subject_id: f.subject_id.value, grade: f.grade.value, description: f.description.value.trim(), color: f.color.value, ...(isNew ? {} : { archived: f.archived.checked }), ...(!isNew && f.leaderboard.checked !== (c.leaderboard !== false) ? { leaderboard: f.leaderboard.checked } : {}) };
+  const lp = STEM.logos.picker(m.el.querySelector('.logobox'), { logo: c.logo || '', color: c.color || (subj(c.subject_id).color) || '#1b3a8c', subjectId: c.subject_id });
+  f.subject_id.onchange = () => lp.setSubject(f.subject_id.value, isNew ? (subj(f.subject_id.value).color || '#1b3a8c') : null);
+  f.onsubmit = async e => { e.preventDefault(); const L = lp.get();
+    const d = { ...(isNew ? {} : { id: c.id }), name: f.name.value.trim(), subject_id: f.subject_id.value, grade: f.grade.value, description: f.description.value.trim(), color: L.color, ...(L.logo !== (c.logo || '') ? { logo: L.logo } : {}), ...(isNew ? {} : { archived: f.archived.checked }), ...(!isNew && f.leaderboard.checked !== (c.leaderboard !== false) ? { leaderboard: f.leaderboard.checked } : {}) };
     try { const id = await store().saveClass(d); m.close(); ui.toast(isNew ? 'Class created. Share the code with your students.' : 'Saved'); location.hash = 'class-' + id; if (!isNew) STEM.route({ keepScroll: true }); } catch (er) { ui.toast(ui.err(er), 'bad'); } };
 }
 
@@ -76,7 +78,7 @@ STEM.pages.push({
     const tab = tabs.some(t => t[0] === tabByClass[id]) ? tabByClass[id] : 'stream';
     const amStudent = people.some(p => p.user_id === me.id && p.role === 'student');
     const author = uid => (authors && authors[uid]) || (people.find(p => p.user_id === uid) || {}).full_name || 'Teacher';
-    el.innerHTML = `<div class="band classhead" style="--c:${E(c.color)};--on:${ui.onColor(c.color)}"><div class="wrap"><a href="#classes" class="back">← Classes</a><h2>${E(c.name)}</h2><p>${E(subj(c.subject_id).name)}${c.grade ? ' · ' + E(c.grade) : ''}${c.description ? ' · ' + E(c.description) : ''}</p>
+    el.innerHTML = `<div class="band classhead" style="--c:${E(c.color)};--on:${ui.onColor(c.color)}"><div class="wrap"><a href="#classes" class="back">← Classes</a><div class="chtitle">${STEM.logos.html(c.logo, c.color, c.subject_id, 'logo big')}<h2>${E(c.name)}</h2></div><p>${E(subj(c.subject_id).name)}${c.grade ? ' · ' + E(c.grade) : ''}${c.description ? ' · ' + E(c.description) : ''}</p>
       <div class="row crate"><span class="rsum" data-rsum="class:${E(c.id)}" data-title="${E(c.name)}"></span>${amStudent ? STEM.stars.button('class', c.id, c.name) : ''}</div>
       ${staff ? `<div class="codebox2"><span>Class code</span><b class="ccode">${E(c.code)}</b><button class="btn sm ghostw cpc">Copy</button><button class="btn sm ghostw rsc">New code</button><button class="btn sm ghostw edc">Edit class</button></div>` : ''}</div></div>
       <div class="band"><div class="wrap"><div class="tabs" role="tablist">${tabs.map(([k, n]) => `<button role="tab" class="${k === tab ? 'on' : ''}" data-t="${k}" aria-selected="${k === tab}">${n}</button>`).join('')}</div><div class="tabbody">${ui.loading}</div></div></div>`;

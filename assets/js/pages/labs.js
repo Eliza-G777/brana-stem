@@ -50,9 +50,16 @@ STEM.renderHomeLabs = (progress = []) => {
   const done = new Set(progress.filter(p => p.completed).map(p => p.lab_id)), seen = new Set(progress.map(p => p.lab_id));
   $('#labCards').innerHTML = STEM.state.subjects.filter(s => s.published !== false).map(s => {
     const labs = labsOf(s.id), c = labs.filter(l => done.has(l.id)).length;
+    const branches = [...new Set(labs.map(STEM.branchOf).filter(Boolean))];
     return `<a class="lab" href="#${s.id}" style="--c:${s.color}">${icon(s.id)}<b>${E(s.name)}</b><small>${E(s.am || '')}</small><span>${E(s.description)}</span>
-      ${STEM.state.user ? `<div class="labprog">${ui.bar(c, labs.length, s.color)}<small>${c} of ${labs.length} labs completed</small></div>` : `<small>${labs.length} labs</small>`}</a>`;
+      ${branches.length ? `<div class="branches">${branches.map(b => `<em>${E(b)}</em>`).join('')}</div>` : ''}
+      ${STEM.state.user ? `<div class="labprog">${ui.bar(c, labs.length, s.color)}<small>${c} of ${labs.length} labs completed</small></div>` : `<div class="labgo">${labs.length} labs →</div>`}</a>`;
   }).join('');
+  const pub = STEM.state.labs.filter(l => l.published && STEM.state.subjects.some(s => s.id === l.subject_id && s.published !== false));
+  const hs = $('#heroStats'); if (hs) hs.innerHTML = `<div><b>${pub.length}</b><span>interactive labs</span></div><div><b>${STEM.state.subjects.filter(s => s.published !== false).length}</b><span>subjects</span></div><div><b>${STEM.STUDIOS.filter(x => pub.some(l => l.id === x.id)).length}</b><span>project studios</span></div><div><b>Offline</b><span>works without internet</span></div>`;
+  const sc = $('#studioCards'); if (sc) { const st = STEM.STUDIOS.map(x => ({ ...x, lab: pub.find(l => l.id === x.id) })).filter(x => x.lab);
+    sc.closest('.band').hidden = !st.length;
+    sc.innerHTML = st.map(x => { const col = subj(x.lab.subject_id).color; return `<a class="studio" href="#${E(x.id)}" style="--c:${E(col)}"><span class="sic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${x.icon}"/></svg></span><span class="tagline">${E(x.tag)}</span><b>${E(x.lab.title)}</b><small>${E(x.lab.blurb)}</small></a>`; }).join(''); }
   $('#lvlFilter').innerHTML = '<option value="">All subjects</option>' + STEM.state.subjects.map(s => `<option value="${E(s.id)}">${E(s.name)}</option>`).join('');
   const render = () => {
     const q = $('#q').value.toLowerCase().trim(), f = $('#lvlFilter').value;
@@ -62,7 +69,31 @@ STEM.renderHomeLabs = (progress = []) => {
   $('#q').oninput = render; $('#lvlFilter').onchange = render; render();
 };
 
+/* ---------- Only draw labs that are on the screen ---------- */
+let simIO = null;
+STEM.watchSims = list => {
+  if (simIO) simIO.disconnect();
+  if (!('IntersectionObserver' in window)) return;
+  simIO = new IntersectionObserver(es => es.forEach(e => { const s = list.find(x => x.__el === e.target); if (s) s.__vis = e.isIntersecting; }), { rootMargin: '150px 0px' });
+  list.forEach(s => { if (s.__el) { s.__vis = false; simIO.observe(s.__el); } });
+};
+
 /* ---------- Subject lab page ---------- */
+// Labs are grouped by branch (e.g. Physics → Electricity, Mechanics); buttons at the top show one branch at a time
+const branchPick = {};
+const groupLabs = (labs, prog) => {
+  const order = [...new Set(labs.map(STEM.branchOf))];
+  if (order.length < 2) return labs.map(l => labCard(l, prog)).join('');
+  return order.map(b => `<section class="branchgroup" data-branch="${E(b)}" style="display:contents"><p class="branchtitle">${E(b || 'More labs')}</p>${labs.filter(l => STEM.branchOf(l) === b).map(l => labCard(l, prog)).join('')}</section>`).join('');
+};
+const wireBranches = (el, sid) => {
+  const groups = [...el.querySelectorAll('.branchgroup')]; if (groups.length < 2) return;
+  const counts = groups.map(g => [g.dataset.branch, g.querySelectorAll('article.sim').length]);
+  el.querySelector('.subhead .wrap').insertAdjacentHTML('beforeend', `<div class="branchbar" role="tablist" aria-label="Parts of this subject"><button data-b="*" role="tab">All</button>${counts.map(([b, n]) => `<button data-b="${E(b)}" role="tab">${E(b || 'More labs')}<span>${n}</span></button>`).join('')}</div>`);
+  const show = b => { branchPick[sid] = b; groups.forEach(g => g.hidden = b !== '*' && g.dataset.branch !== b); el.querySelectorAll('.branchbar button').forEach(x => { const on = x.dataset.b === b; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); }); };
+  el.querySelectorAll('.branchbar button').forEach(x => x.onclick = () => show(x.dataset.b));
+  show(branchPick[sid] && groups.some(g => g.dataset.branch === branchPick[sid]) ? branchPick[sid] : '*');
+};
 const labCard = (l, prog) => {
   const p = prog.find(x => x.lab_id === l.id);
   const badge = !STEM.state.user ? '' : p && p.completed ? '<span class="badge ok">✓ Completed</span>' : p ? `<span class="badge">In progress · ${ui.fmtDur(p.seconds)}</span>` : '<span class="badge soft">Not started</span>';
@@ -80,7 +111,7 @@ const labCard = (l, prog) => {
   }
   const kindTag = l.kind === 'embed' ? '<span class="lvl">Outside simulation</span>' : l.kind === 'guide' ? '<span class="lvl">Hands-on</span>' : l.kind === 'code' ? '<span class="lvl">Python</span>' : '';
   const s = subj(l.subject_id), ask = STEM.state.user && (s.ai_enabled !== false || ui.isStaff()) && l.kind !== 'code' ? `<button class="linkbtn askBtn" data-lab="${E(l.id)}">✦ Ask the tutor about this lab</button>` : '';
-  return `<article class="sim" id="${E(l.id)}"><header><h3>${E(l.title)}</h3>${l.level ? `<span class="lvl">${E(l.level)}</span>` : ''}${kindTag}<span class="pbadge">${badge}</span>${STEM.state.user ? `<span class="rsum" data-rsum="lab:${E(l.id)}" data-title="${E(l.title)}"></span>` : ''}<p>${E(l.blurb)}</p><div class="labacts">${ask}${STEM.stars.button('lab', l.id, l.title)}</div></header>${body}</article>`;
+  return `<article class="sim" id="${E(l.id)}" data-branch="${E(STEM.branchOf(l))}"><header><h3>${E(l.title)}</h3>${STEM.STUDIOS.some(x => x.id === l.id) ? '<span class="studiotag">Project studio</span>' : ''}${l.level ? `<span class="lvl">${E(l.level)}</span>` : ''}${kindTag}<span class="pbadge">${badge}</span>${STEM.state.user ? `<span class="rsum" data-rsum="lab:${E(l.id)}" data-title="${E(l.title)}"></span>` : ''}<p>${E(l.blurb)}</p><div class="labacts">${ask}${STEM.stars.button('lab', l.id, l.title)}</div></header>${body}</article>`;
 };
 
 const quizHTML = (id) => {
@@ -109,11 +140,12 @@ STEM.pages.push({
     el.innerHTML = `<div style="--c:${col};--on:${on}">
       <div class="band subhead"><div class="wrap"><p class="am">${E(s.am || '')}</p><h2>${E(s.name)} lab</h2><p>${E(s.description)}</p>
         ${STEM.state.user ? `<div class="subprog">${ui.bar(done, labs.length, on)}<span>${done} of ${labs.length} labs completed. A lab counts as completed after ${STEM.COMPLETE.seconds / 60} minutes of real use.</span></div>` : `<p class="note on"><a href="#login">Log in</a> to save your progress and earn certificates.</p>`}</div></div>
-      <div class="band"><div class="wrap sims">${labs.map(l => labCard(l, prog)).join('') || '<p class="empty">No labs in this subject yet.</p>'}${quizHTML(s.id)}</div></div></div>`;
+      <div class="band"><div class="wrap sims">${groupLabs(labs, prog) || '<p class="empty">No labs in this subject yet.</p>'}${quizHTML(s.id)}</div></div></div>`;
+    wireBranches(el, s.id);
     const active = [];
     labs.filter(l => l.kind === 'builtin').forEach(l => {
       const sim = STEM.SIMS.find(x => x.id === l.id), box = el.querySelector('#' + CSS.escape(l.id) + ' .simbody'); if (!sim || !box) return;
-      try { active.push(sim.mount(box) || {}); } catch (e) { console.error(e); box.textContent = 'This simulation could not start.'; }
+      try { const api = sim.mount(box) || {}; api.__el = box; active.push(api); } catch (e) { console.error(e); box.textContent = 'This simulation could not start.'; }
     });
     labs.filter(l => l.kind === 'code').forEach(l => { const a = el.querySelector('#' + CSS.escape(l.id)); if (a) STEM.mountCodeLab(a, l); });
     el.querySelectorAll('.askBtn').forEach(b => b.onclick = () => STEM.tutor.open({ subjectId: s.id, labId: b.dataset.lab }));
@@ -128,8 +160,8 @@ STEM.pages.push({
     STEM.stars.fill(el);
     Tracker.onUpdate = row => { const a = el.querySelector('#' + CSS.escape(row.lab_id) + ' .pbadge'); if (a) a.innerHTML = row.completed ? '<span class="badge ok">✓ Completed</span>' : `<span class="badge">In progress · ${ui.fmtDur(row.seconds)}</span>`; };
     Tracker.start([...el.querySelectorAll('article.sim[id]')]);
-    STEM.activeSims = active;
-    if (target) requestAnimationFrame(() => { const t = el.querySelector('#' + CSS.escape(target)); if (t) t.scrollIntoView({ block: 'start' }); });
+    STEM.activeSims = active; STEM.watchSims(active);
+    if (target) requestAnimationFrame(() => { const t = el.querySelector('#' + CSS.escape(target)); if (!t) return; const g = t.closest('.branchgroup'); if (g && g.hidden) { const b = el.querySelector('.branchbar button[data-b="*"]'); if (b) b.click(); } t.scrollIntoView({ block: 'start' }); });
   }
 });
 })();

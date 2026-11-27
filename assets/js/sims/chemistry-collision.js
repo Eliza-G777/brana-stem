@@ -32,6 +32,6 @@ SIMS.push({id:'collision-theory',subject:'chemistry',title:'Reactions up close: 
   const gc=$('.gr',el),G=fit(gc),c2=G.c;c2.clearRect(0,0,G.w,G.h);const n=g('n');
   const line=(arr,col,dash)=>{c2.strokeStyle=col;c2.lineWidth=2.5;c2.setLineDash(dash||[]);c2.beginPath();arr.forEach((v,i)=>{const X=8+i*(G.w-16)/300,Y=G.h-8-(v/n)*(G.h-24);i?c2.lineTo(X,Y):c2.moveTo(X,Y)});c2.stroke();c2.setLineDash([])};
   old.forEach((o,i)=>line(o.h,['#9aa3ba','#c7b3f5','#f5c77a'][i],[4,4]));line(hist,'#7a4fd6');
-  c2.fillStyle=T.mut;c2.font='11px Lexend,sans-serif';c2.textAlign='left';c2.fillText('product made over time'+(old.length?' (dashed = earlier runs: '+old.map(o=>o.lab).join(' | ')+')':''),8,14)
+  c2.fillStyle=T.mut;c2.font='11px system-ui,sans-serif';c2.textAlign='left';c2.fillText('product made over time'+(old.length?' (dashed = earlier runs: '+old.map(o=>o.lab).join(' | ')+')':''),8,14)
  }}}});
 })();

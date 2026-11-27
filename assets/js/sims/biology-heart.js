@@ -42,9 +42,9 @@ SIMS.push({id:'heart-detail',subject:'biology',title:'Inside the heart',level:'G
   const sp=dt/period*0.9;flowB=flowB.map(f=>(f+sp)%1);flowR=flowR.map(f=>(f+sp)%1);
   c.fillStyle='#2648a8';flowB.forEach(f=>{const p=along(pathB,f);c.beginPath();c.arc(X(p[0]),Y(p[1]),4*S,0,7);c.fill()});
   c.fillStyle='#b3121f';flowR.forEach(f=>{const p=along(pathR,f);c.beginPath();c.arc(X(p[0]),Y(p[1]),4*S,0,7);c.fill()});
-  if($('.lab',el).checked){c.fillStyle=T.ink;c.font=`600 ${Math.max(10,12*S)}px Lexend,sans-serif`;c.textAlign='center';
+  if($('.lab',el).checked){c.fillStyle=T.ink;c.font=`600 ${Math.max(10,12*S)}px system-ui,sans-serif`;c.textAlign='center';
    [['Right atrium',115,170],['Left atrium',305,170],['Right ventricle',115,305],['Left ventricle',310,312]].forEach(([n,x,y])=>c.fillText(n,X(x),Y(y)));
-   c.font=`${Math.max(9,10.5*S)}px Lexend,sans-serif`;c.fillStyle=T.mut;c.textAlign='left';
+   c.font=`${Math.max(9,10.5*S)}px system-ui,sans-serif`;c.fillStyle=T.mut;c.textAlign='left';
    [['Vena cava ← body',4,74],['Pulmonary artery → lungs',4,4],['Pulmonary veins ← lungs',318,96],['Aorta → body',322,40]].forEach(([n,x,y])=>{const tw=c.measureText(n).width,fh=Math.max(9,10.5*S);c.fillStyle=T.bg;c.globalAlpha=.85;c.fillRect(X(x)-3,Y(y)-fh,tw+6,fh+5);c.globalAlpha=1;c.fillStyle=T.mut;c.fillText(n,X(x),Y(y))});
    c.textAlign='center';c.fillStyle=T.ink;c.fillText('Valves: white = open, dark bar = closed',X(210),Y(352))}
  }}}});

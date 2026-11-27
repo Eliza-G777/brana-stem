@@ -72,9 +72,9 @@ SIMS.push({id:'reaction-mixer',subject:'chemistry',title:'Reaction mixer',level:
    c.fillStyle=`rgba(${pc[0]},${pc[1]},${pc[2]},${.25*(1-p)})`;c.fillRect(bx+4,lv,bw-8,bot-lv-4)}
   // beaker glass
   c.strokeStyle=T.ink;c.lineWidth=3;c.beginPath();c.moveTo(bx-10,by);c.lineTo(bx,by+8);c.lineTo(bx,bot);c.lineTo(bx+bw,bot);c.lineTo(bx+bw,by+8);c.lineTo(bx+bw+10,by);c.stroke();
-  c.lineWidth=1.5;c.fillStyle=T.mut;c.font='12px Lexend,sans-serif';for(let i=1;i<5;i++){const y=bot-(bot-by)*i/5;c.beginPath();c.moveTo(bx+bw-22,y);c.lineTo(bx+bw-6,y);c.strokeStyle=T.mut;c.stroke()}
+  c.lineWidth=1.5;c.fillStyle=T.mut;c.font='12px system-ui,sans-serif';for(let i=1;i<5;i++){const y=bot-(bot-by)*i/5;c.beginPath();c.moveTo(bx+bw-22,y);c.lineTo(bx+bw-6,y);c.strokeStyle=T.mut;c.stroke()}
   // thermometer
-  c.fillStyle=T.ink;c.font='600 15px Lexend,sans-serif';c.textAlign='left';c.fillText(`${S.temp.toFixed(1)} °C`,14,26);
+  c.fillStyle=T.ink;c.font='600 15px system-ui,sans-serif';c.textAlign='left';c.fillText(`${S.temp.toFixed(1)} °C`,14,26);
   if(r&&r.heat>0&&p>.1){c.strokeStyle='rgba(229,72,58,.55)';c.lineWidth=2;for(let i=0;i<3;i++){const x=cx-30+i*30;c.beginPath();for(let y=0;y<34;y+=2)c.lineTo(x+Math.sin((y+performance.now()/60)/5)*4,by-6-y);c.stroke()}}
  }}}});
 })();

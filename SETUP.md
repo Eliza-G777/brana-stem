@@ -13,9 +13,9 @@ You never need to edit `assets/js/config.js`. All settings go into Netlify.
 
 ## 2. Prepare the database (Supabase)
 
-1. In your Supabase project open **SQL Editor → New query**. Paste **all** of `supabase/ALL_IN_ONE.sql` and click **Run**. The last result must say **club_tables_found = 21**.
+1. In your Supabase project open **SQL Editor → New query**. Paste **all** of `supabase/ALL_IN_ONE.sql` and click **Run**. The last result must say **club_tables_found = 24**.
    It is safe to run again. Run it again after every update that changes the database. It contains `schema.sql`, `phase2.sql`, `phase3.sql`, `phase4.sql`, `phase5.sql` and `permissions.sql`.
-   Already set up before? Running `ALL_IN_ONE.sql` again is enough: it keeps all your data and adds what is new (Phase 5: ratings, likes, the class leaderboard and teacher sign-up).
+   Already set up before? Running `ALL_IN_ONE.sql` again is enough: it keeps all your data and adds what is new (Phase 5: ratings, likes, leaderboard, teacher sign-up. Phase 6: About & team page, class and course logos, project studios, student CVs).
 2. **Authentication → Sign In / Providers**: turn **off** "Allow new users to sign up". Under **Email**, turn **off** "Confirm email".
 3. **Project Settings → API Keys → Legacy API keys** (and **Data API** for the URL): keep this page open for step 3.
 
@@ -81,6 +81,16 @@ Then:
 ## Improving the Amharic
 
 All Amharic text is in `assets/js/i18n.js`, in the list called `AM`, as `'English on screen': 'Amharic'`. Edit any line on GitHub to improve a translation, or add new lines. Text people type (notices, course and lab titles) shows as it was written. To show something in both languages, write it in both.
+
+## About page, team and footer
+
+**Admin → About & team**: write the club's mission, where and when you meet, an email and a phone number, and add your leaders, teacher advisors and members with their photos. Photos are made small automatically, so pages stay fast. Everything appears on the **About** page and in the footer.
+
+## Project studios and student CVs
+
+Five studios let students make real work and save it as a **project**: the Circuit designer (Physics → Electricity), Mini CAD (Physics → Mechanics, exports STL for 3D printing), the Hydrocarbon and reaction builder (Chemistry), the Virtual dissection (Biology) and the Calculus solver with gradient descent (Mathematics).
+
+Each student has **My profile**: photo, headline, about, skills and links. They choose which projects to show. Their CV is private until they tick “Make my CV public”; then anyone with the link (`/#u-username`) can see it, and it prints as a one-page CV. Teachers can always see their students' profiles and projects.
 
 ## Teachers signing up
 

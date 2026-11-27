@@ -32,7 +32,7 @@ async function health() {
   const h = {
     env: { SUPABASE_URL: !!URL_, SUPABASE_ANON_KEY: !!ANON, SUPABASE_SERVICE_ROLE_KEY: !!KEY, LOGIN_DOMAIN: DOMAIN, SETUP_CODE: !!CODE },
     urlLooksRight: /^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(URL_), urlWasFixed: URL_ !== String(process.env.SUPABASE_URL || '').trim(),
-    anonOk: null, serviceOk: null, schema: null, phase2: null, phase3: null, phase4: null, phase5: null, admins: null, users: null, usersWithoutProfile: null, usersOtherDomain: null, ai: !!(process.env.ANTHROPIC_BASE_URL || process.env.ANTHROPIC_API_KEY)
+    anonOk: null, serviceOk: null, schema: null, phase2: null, phase3: null, phase4: null, phase5: null, phase6: null, admins: null, users: null, usersWithoutProfile: null, usersOtherDomain: null, ai: !!(process.env.ANTHROPIC_BASE_URL || process.env.ANTHROPIC_API_KEY)
   };
   if (!URL_) return h;
   if (ANON) h.anonOk = await safe(async () => (await fetch(URL_ + '/auth/v1/settings', { headers: { apikey: ANON } })).ok);
@@ -49,6 +49,7 @@ async function health() {
   h.phase3 = await safe(() => tableOk('courses'));
   h.phase4 = await safe(() => tableOk('classes'));
   h.phase5 = await safe(() => tableOk('ratings'));
+  h.phase6 = await safe(() => tableOk('projects'));
   if (h.schema === true) {
     const r = await svc('/rest/v1/profiles?select=id,role');
     const profiles = r.ok ? await r.json() : [];
