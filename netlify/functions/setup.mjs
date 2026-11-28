@@ -1,8 +1,11 @@
-// Setup checks and admin account creation.
-// GET  /api/setup                → a checklist (only yes/no and counts; never names, emails or keys)
+// Setup checks and admin account creation. ADMINISTRATORS ONLY once the site has an admin.
+// GET  /api/setup   (header x-brana-auth: <admin's Supabase access token>)
+//      → a checklist (only yes/no and counts; never names, emails or keys).
+//        Before the first admin exists, anyone may see it so the site can be set up; after that, admins only.
 // POST /api/setup { code, username, full_name, password }
-//      → creates the admin account, or resets its password and makes sure it is admin.
-//        Needs SETUP_CODE (a secret word you choose) in Netlify environment variables.
+//      → creates the first admin account. Once an admin exists, it also needs an admin session
+//        (so a leaked SETUP_CODE alone cannot take over the site). Needs SETUP_CODE in Netlify.
+import { timingSafeEqual } from 'node:crypto';
 const normUrl = u => { u = String(u || '').trim(); const m = /https?:\/\/([a-z0-9-]+)\.supabase\.co/i.exec(u); if (m) return `https://${m[1].toLowerCase()}.supabase.co`; const d = /supabase\.com\/dashboard\/project\/([a-z0-9]+)/i.exec(u); if (d) return `https://${d[1].toLowerCase()}.supabase.co`; return u.replace(/\/+$/, ''); };
 const URL_ = normUrl(process.env.SUPABASE_URL);
 const ANON = (process.env.SUPABASE_ANON_KEY || '').trim();
@@ -12,6 +15,19 @@ const CODE = (process.env.SETUP_CODE || '').trim();
 
 const json = (b, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 const svc = (path, opt = {}) => fetch(URL_ + path, { ...opt, headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json', ...(opt.headers || {}) } });
+const sameText = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && timingSafeEqual(x, y); };
+// Who is asking: an admin (verified with Supabase), or nobody
+async function callerRole(req) {
+  const token = (req.headers.get('x-brana-auth') || req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
+  if (!token || !URL_ || !KEY) return null;
+  const r = await fetch(URL_ + '/auth/v1/user', { headers: { apikey: KEY, Authorization: `Bearer ${token}` } }).catch(() => null);
+  if (!r || !r.ok) return null;
+  const u = await r.json();
+  const p = await svc(`/rest/v1/profiles?id=eq.${encodeURIComponent(u.id)}&select=role`).then(x => x.ok ? x.json() : []).catch(() => []);
+  return p[0] ? p[0].role : null;
+}
+// -1 = cannot tell (database not ready), otherwise the number of admins
+const adminCount = async () => { if (!URL_ || !KEY) return -1; const r = await svc('/rest/v1/profiles?role=eq.admin&select=id').catch(() => null); if (!r || !r.ok) return -1; return (await r.json()).length; };
 const safe = async f => { try { return await f(); } catch (e) { return { error: String(e.message || e) }; } };
 const slug = s => String(s || '').toLowerCase().trim().replace(/[^a-z0-9._-]+/g, '').slice(0, 30);
 
@@ -62,16 +78,22 @@ async function health() {
 }
 
 const handler = async (req) => {
-  if (req.method === 'GET') return json(await health());
-  if (req.method !== 'POST') return json({ error: 'Use GET or POST' }, 405);
+  if (req.method !== 'GET' && req.method !== 'POST') return json({ error: 'Use GET or POST' }, 405);
+  const [role, admins] = await Promise.all([callerRole(req), adminCount()]);
+  const isAdmin = role === 'admin', firstRun = admins <= 0; // no admin yet (or database not ready): setup must stay possible
+  if (req.method === 'GET') {
+    if (!isAdmin && !firstRun) return json({ error: 'Only administrators can open the setup check. Log in with an admin account.', adminOnly: true }, role ? 403 : 401);
+    return json({ ...(await health()), firstRun });
+  }
+  if (!isAdmin && !firstRun) return json({ error: 'Only a logged-in administrator can use setup repairs.', adminOnly: true }, role ? 403 : 401);
   if (!URL_ || !KEY) return json({ error: 'SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set in Netlify first, then redeploy.' }, 400);
   if (!CODE) return json({ error: 'Add a SETUP_CODE environment variable in Netlify (any secret word you choose), redeploy, then try again.' }, 400);
   let b; try { b = await req.json(); } catch { return json({ error: 'Bad request' }, 400); }
-  if (String(b.code || '').trim() !== CODE) return json({ error: 'The setup code is wrong.' }, 403);
+  if (!sameText(String(b.code || '').trim(), CODE)) return json({ error: 'The setup code is wrong.' }, 403);
   const username = slug(b.username), full_name = String(b.full_name || '').trim().slice(0, 80), password = String(b.password || '');
   if (!username) return json({ error: 'Choose a username (letters and numbers).' }, 400);
   if (password.length < 6) return json({ error: 'The password must have at least 6 characters.' }, 400);
-  if (!(await tableOk('profiles'))) { const why = await tableWhy('profiles'); const ref = (/^https:\/\/([a-z0-9-]+)\.supabase\.co$/.exec(URL_) || [])[1] || '?'; return json({ error: `The database is not ready in Supabase project "${ref}" (${why}). Run supabase/ALL_IN_ONE.sql in the SQL Editor of THAT project; the last result must say club_tables_found = 15.` }, 400); }
+  if (!(await tableOk('profiles'))) { const why = await tableWhy('profiles'); const ref = (/^https:\/\/([a-z0-9-]+)\.supabase\.co$/.exec(URL_) || [])[1] || '?'; return json({ error: `The database is not ready in Supabase project "${ref}" (${why}). Run supabase/ALL_IN_ONE.sql in the SQL Editor of THAT project; the last result must say club_tables_found = 32.` }, 400); }
 
   const email = `${username}@${DOMAIN}`;
   let users; try { users = await listAuthUsers(); } catch (e) { return json({ error: 'Supabase rejected the service_role key. Copy it again from Supabase → Project Settings → API Keys (Legacy) and redeploy.' }, 400); }

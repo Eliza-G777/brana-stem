@@ -9,6 +9,8 @@ STEM.onLeave = STEM.onLeave || [];
 /* ---------- Menus ---------- */
 STEM.renderNav = () => {
   const u = STEM.state.user;
+  // Admin-only links (site setup) are shown to admins only; the server checks again on every request
+  document.querySelectorAll('.adminonly').forEach(a => { a.hidden = !(u && u.role === 'admin'); });
   const subs = STEM.state.subjects.filter(s => s.published !== false), pub = STEM.state.labs.filter(l => l.published !== false);
   const studios = STEM.STUDIOS.map(x => pub.find(l => l.id === x.id)).filter(Boolean);
   $('#nav').innerHTML = `<a href="#home">Home</a>
@@ -178,12 +180,24 @@ const oops = () => { if (Date.now() - lastErr < 8000) return; lastErr = Date.now
 window.addEventListener('unhandledrejection', e => { console.error(e.reason); if (!/abort|timeout|Failed to fetch|NetworkError/i.test(String(e.reason && (e.reason.message || e.reason)))) oops(); });
 
 /* ---------- Start ---------- */
+if (store.mode === 'unavailable') setTimeout(() => ui.toast('The server cannot be reached right now: the labs work, but logging in is paused.', 'bad'), 800);
 if (store.mode === 'demo') {
   $('#demoBar').hidden = false;
   $('#demoBar .reset').onclick = async () => { if (await ui.confirm('Reset all demo data (accounts, results, labs) to the starting example?', 'Reset', true)) { store.resetDemo(); await ui.loadSiteData(); STEM.state.user = null; STEM.renderNav(); location.hash = 'home'; STEM.route(); } };
 }
 // Fast start: show the page at once with the subjects and labs saved last time (or the built-in ones),
 // then connect to the database in the background and refresh what changed.
+// Coming back from Google sign-in with an error: say it in plain words and clean the address bar
+(() => { try {
+  const q = new URLSearchParams(location.search), h = new URLSearchParams(location.hash.replace(/^#/, ''));
+  const err = q.get('error_description') || h.get('error_description') || q.get('error') || '';
+  if (err) {
+    const msg = /not enabled|unsupported provider/i.test(err) ? 'Sign in with Google is not switched on for this site yet. Log in with your username and password.'
+      : /access_denied|cancel/i.test(err) ? 'Google sign-in was cancelled.' : 'Google sign-in did not work. Please try again, or log in with your username and password.';
+    setTimeout(() => ui.toast(msg, 'bad'), 600);
+    history.replaceState(null, '', location.pathname + '#login');
+  }
+} catch (e) {} })();
 let authDone; STEM.authReady = new Promise(r => { authDone = r; });
 if (store.mode === 'demo') { // demo data lives in this browser: instant, so load it before the first page
   try { STEM.state.user = await store.init(); } catch (e) { console.error(e); }

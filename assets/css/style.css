@@ -994,3 +994,13 @@ footer.site .btagline{margin:6px 0 0;font-size:13px;opacity:.75}
 .sheetlist a{display:flex;align-items:center;gap:10px;padding:12px;border-radius:12px;text-decoration:none;color:var(--ink);background:var(--surface);min-height:48px}
 .sheetlist a i{width:12px;height:12px;border-radius:4px;background:var(--c);flex:none}.sheetlist a small{margin-inline-start:auto;color:var(--mut)}
 @media(max-width:760px){.modal.sheet{place-items:end center;padding:0}.modal.sheet .box{border-radius:18px 18px 0 0;width:100%;max-height:85vh}}
+
+/* ===== Smooth day/night change ===== */
+/* View Transitions: the whole page cross-fades as one picture (one GPU layer, no per-element work) */
+html.vt-theme::view-transition-old(root),html.vt-theme::view-transition-new(root){animation-duration:.38s;animation-timing-function:cubic-bezier(.4,0,.2,1)}
+/* Older browsers: colours ease for a moment, only while switching (never during normal use) */
+html.theme-anim,html.theme-anim *:not(canvas):not(img):not(video):not(iframe){transition:background-color .35s ease,color .35s ease,border-color .35s ease,fill .35s ease,stroke .35s ease,box-shadow .35s ease!important}
+@media(prefers-reduced-motion:reduce){html.theme-anim,html.theme-anim *{transition:none!important}html.vt-theme::view-transition-old(root),html.vt-theme::view-transition-new(root){animation:none}}
+/* The install link lives quietly in the footer */
+footer.site .installlink{background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;text-underline-offset:2px;cursor:pointer;opacity:.85}
+footer.site .installlink:hover{opacity:1}

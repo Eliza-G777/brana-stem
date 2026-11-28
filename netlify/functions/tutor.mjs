@@ -59,6 +59,21 @@ async function take(userId) {
   const r = await sb('/rest/v1/rpc/ai_take', { method: 'POST', body: JSON.stringify({ p_user: userId }) });
   return r.ok ? r.json() : { allowed: false, reason: 'error' };
 }
+// Which providers this site can really call. Netlify AI Gateway sets these variables only for providers that are
+// switched on for the site, so a provider in the admin's list is offered only when its variables exist.
+const SUPPORTED = ['anthropic', 'openai', 'gemini'];
+const providerOn = p => p === 'anthropic' ? !!(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_BASE_URL)
+  : p === 'openai' ? !!(process.env.OPENAI_API_KEY || process.env.OPENAI_BASE_URL)
+  : p === 'gemini' ? !!(process.env.GEMINI_API_KEY || process.env.GOOGLE_GEMINI_BASE_URL || process.env.GOOGLE_API_KEY) : false;
+const usable = m => SUPPORTED.includes(m.provider) && providerOn(m.provider);
+// A provider's error, in words a student or the admin can act on (never raw JSON)
+const friendly = (e, m) => {
+  const t = String((e && (e.message || e.error && e.error.message)) || e || ''), st = e && (e.status || e.statusCode);
+  if (st === 404 || /not.?found|does not exist|unknown model|invalid model/i.test(t)) return { status: 503, error: `The model “${m.label}” (${m.model}) is not available on this site's AI service. Ask the admin to choose another model in Admin → AI.` };
+  if (st === 401 || st === 403 || /not enabled|unsupported provider|permission|unauthori[sz]ed|api key/i.test(t)) return { status: 503, error: `The ${m.label} provider is not switched on for this site. Ask the admin to turn it on in Netlify (AI Gateway) or choose another model in Admin → AI.` };
+  if (st === 429 || /rate|quota|limit/i.test(t)) return { status: 503, error: 'The AI service is busy or has reached its limit. Please try again in a few minutes.' };
+  return { status: 502, error: `The AI (${m.label}) had a problem. Please try again in a minute.` };
+};
 async function modelList() {
   const row = await one('/rest/v1/app_settings?key=eq.ai_models&select=value').catch(() => null);
   const list = row && Array.isArray(row.value) && row.value.length ? row.value : DEFAULT_MODELS;
@@ -108,20 +123,30 @@ const handler = async (req) => {
   const staff = me.role === 'teacher' || me.role === 'admin';
   const models = await modelList();
   const allowed = models.filter(m => m.enabled !== false && (!m.staff_only || staff));
-  if (mode === 'models') return json({ models: allowed.map(({ key, label, provider }) => ({ key, label, provider })) });
+  if (mode === 'models') {
+    // the admin sees every model with the reason it can or cannot be used; others only see usable ones
+    if (me.role === 'admin' && body.all) return json({ models: models.map(m => ({ key: m.key, label: m.label, provider: m.provider, model: m.model, enabled: m.enabled !== false, available: usable(m), why: !SUPPORTED.includes(m.provider) ? 'unsupported provider' : !providerOn(m.provider) ? 'provider not switched on in Netlify AI Gateway' : '' })) });
+    return json({ models: allowed.filter(usable).map(({ key, label, provider }) => ({ key, label, provider })) });
+  }
 
-  if (!process.env.ANTHROPIC_BASE_URL && !process.env.OPENAI_BASE_URL && !process.env.NETLIFY_AI_GATEWAY_URL && !process.env.ANTHROPIC_API_KEY)
-    return json({ error: 'The AI service is not active yet. It turns on after the first production deploy on a Netlify credit-based plan.' }, 503);
+  if (!SUPPORTED.some(providerOn))
+    return json({ error: 'The AI service is not active yet. It turns on after the first production deploy on a Netlify credit-based plan, with AI Gateway switched on.' }, 503);
 
   const subject = body.subject_id ? await one(`/rest/v1/subjects?id=eq.${encodeURIComponent(body.subject_id)}&select=id,name,description,ai_enabled,ai_instructions`) : null;
   const lab = body.lab_id ? await one(`/rest/v1/labs?id=eq.${encodeURIComponent(body.lab_id)}&select=id,title,blurb,instructions,kind`) : null;
   if (subject && subject.ai_enabled === false && !staff) return json({ error: `The AI tutor is turned off for ${subject.name}.` }, 403);
   if (mode === 'questions' && !staff) return json({ error: 'Only teachers can generate exam questions.' }, 403);
 
-  // which model: studio lets the student choose from the admin's list; other modes use the first Claude model
-  let chosen = allowed.find(m => m.key === body.model) || allowed.find(m => m.provider === 'anthropic') || allowed[0] || DEFAULT_MODELS[0];
-  if (mode !== 'studio') chosen = allowed.find(m => m.provider === 'anthropic') || DEFAULT_MODELS[0];
-  if (mode === 'studio' && body.model && !allowed.some(m => m.key === body.model)) return json({ error: 'That AI model is not available.' }, 403);
+  // Which model: in the studio the student picks one; it is never swapped silently for another.
+  // Other modes use the first usable model (Claude first), and every answer says which model wrote it.
+  const ready = allowed.filter(usable);
+  let chosen;
+  if (mode === 'studio' && body.model) {
+    chosen = allowed.find(m => m.key === body.model);
+    if (!chosen) return json({ error: 'That AI model is not offered on this site.' }, 403);
+    if (!usable(chosen)) return json({ error: `${chosen.label} is not available right now (its provider is not switched on). Choose another model.`, unavailable: chosen.key }, 503);
+  } else chosen = ready.find(m => m.provider === 'anthropic') || ready[0];
+  if (!chosen) return json({ error: 'No AI model is available on this site yet. The admin needs to switch on a provider in Netlify (AI Gateway) and pick a model in Admin → AI.' }, 503);
 
   const quota = await take(me.id);
   if (!quota.allowed) {
@@ -148,7 +173,7 @@ Reply with JSON only: {"questions":[{"question":"...","options":["...","...","..
       let qs; try { qs = parseJSON(t).questions || []; } catch { return json({ error: 'The AI answer could not be read. Please try again.' }, 502); }
       qs = qs.filter(q => q && q.question && Array.isArray(q.options) && q.options.length >= 2 && Number.isInteger(q.answer) && q.answer >= 0 && q.answer < q.options.length)
         .map(q => ({ question: clip(q.question, 600), options: q.options.slice(0, 6).map(o => clip(o, 200)), answer: q.answer, points: 1, explanation: clip(q.explanation, 300) }));
-      return json({ questions: qs, used: quota.used, limit: quota.limit });
+      return json({ questions: qs, used: quota.used, limit: quota.limit, model: chosen.label });
     }
 
     if (mode === 'studio') {
@@ -174,10 +199,11 @@ Reply with JSON only: {"questions":[{"question":"...","options":["...","...","..
       if (!messages.length || messages[messages.length - 1].role !== 'user') return json({ error: 'Type a question first.' }, 400);
     }
     const reply = await callModel(chosen, system, messages, 900);
-    return json({ reply: reply || 'Sorry, I could not answer that. Try asking in a different way.', used: quota.used, limit: quota.limit });
+    return json({ reply: reply || 'Sorry, I could not answer that. Try asking in a different way.', used: quota.used, limit: quota.limit, model: chosen.label });
   } catch (e) {
-    console.error(e);
-    return json({ error: `The AI (${chosen.label}) had a problem. Please try again in a minute${mode === 'studio' ? ' or choose another model' : ''}.` }, 502);
+    console.error('AI error', chosen.provider, chosen.model, e && e.status, e && e.message);
+    const f = friendly(e, chosen);
+    return json({ error: f.error, model: chosen.label }, f.status);
   }
 };
 

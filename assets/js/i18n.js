@@ -290,7 +290,16 @@ const applyTheme = () => { STEM.themeDirty = true;
   document.querySelectorAll('.themebtn').forEach(b => { b.textContent = dark ? '☀' : '☾'; b.title = dark ? 'Switch to day mode' : 'Switch to night mode'; b.setAttribute('aria-label', b.title); });
 };
 STEM.theme = {
-  toggle() { const dark = theme === 'dark' || (theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches); theme = dark ? 'light' : 'dark'; try { localStorage.setItem('dscTheme', theme); } catch (e) {} applyTheme(); },
+  // A gentle cross-fade between day and night. Browsers with View Transitions fade the whole page as one picture
+  // (smooth even on slow phones); others fade colours for a moment. Nothing moves when "reduce motion" is on.
+  toggle() {
+    const dark = theme === 'dark' || (theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches); theme = dark ? 'light' : 'dark';
+    try { localStorage.setItem('dscTheme', theme); } catch (e) {}
+    const root = document.documentElement, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (still) return applyTheme();
+    if (document.startViewTransition) { root.classList.add('vt-theme'); const vt = document.startViewTransition(() => applyTheme()); vt.finished.finally(() => root.classList.remove('vt-theme')); return; }
+    root.classList.add('theme-anim'); applyTheme(); clearTimeout(STEM._themeT); STEM._themeT = setTimeout(() => root.classList.remove('theme-anim'), 450);
+  },
   apply: applyTheme
 };
 applyTheme();

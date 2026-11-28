@@ -233,6 +233,8 @@ function demoStore() {
       if (c) { me.role = 'student'; if (!db.class_members.some(m => m.class_id === c.id && m.user_id === me.id)) db.class_members.push({ class_id: c.id, user_id: me.id, role: 'student', joined_at: nowISO() }); save(); return 'student'; }
       const tc = (db.settings || {}).teacher_code; if (tc && tc.enabled !== false && String(code).trim().toUpperCase() === String(tc.code).toUpperCase()) { me.role = 'teacher'; save(); return 'teacher'; }
       throw new Error('That code is not right. Ask your teacher for your class code.'); }),
+    authProviders: async () => ({}),
+    accessToken: async () => '',
     googleSignIn: () => Promise.reject(new Error('Sign in with Google works on the live site, after the admin turns it on in Supabase (see SETUP.md).')),
     myCV: () => run(() => { need(); return (db.cvs || []).find(c => c.user_id === me.id) || null; }),
     saveCV: c => run(() => { need(); db.cvs = db.cvs || []; const i = db.cvs.findIndex(x => x.user_id === me.id); const row = { headline: '', bio: '', photo: '', skills: [], interests: '', links: [], is_public: false, ...(i >= 0 ? db.cvs[i] : {}), ...c, user_id: me.id, updated_at: nowISO() }; if (i >= 0) db.cvs[i] = row; else db.cvs.push(row); save(); return row; }),
@@ -534,7 +536,24 @@ function liveStore() {
     blogDeleteComment: id => q(sb.from('blog_comments').delete().eq('id', id)),
     // Sign in with Google (Supabase OAuth). The admin turns Google on in Supabase → Authentication → Providers.
     finishSignup: code => rpc('finish_signup', { p_code: String(code || '').trim() }),
-    googleSignIn: () => { try { sessionStorage.setItem('dscNext', 'dashboard'); } catch (e) {} return sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } } }).then(({ error }) => { if (error) throw new Error(/not enabled|provider/i.test(error.message) ? 'Sign in with Google is not turned on yet. Ask the admin (see SETUP.md, “Sign in with Google”).' : error.message); }); },
+    // Which sign-in providers Supabase has switched on (public settings endpoint). Cached for the session.
+    // The error {"code":400,"error_code":"validation_failed","msg":"Unsupported provider: provider is not enabled"}
+    // comes from Supabase Auth when the site sends people to Google while Google is off in Supabase: we check first.
+    async accessToken() { const { data } = await sb.auth.getSession(); return data.session ? data.session.access_token : ''; },
+    async authProviders() {
+      if (STEM._authProv) return STEM._authProv;
+      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 6000);
+      try { const r = await fetch(CFG.supabaseUrl + '/auth/v1/settings', { headers: { apikey: CFG.supabaseAnonKey }, signal: ctl.signal }); const j = r.ok ? await r.json() : {}; STEM._authProv = j.external || {}; }
+      catch (e) { return {}; } finally { clearTimeout(t); }
+      return STEM._authProv;
+    },
+    async googleSignIn() {
+      const prov = await this.authProviders();
+      if (!prov.google) throw new Error('Sign in with Google is not switched on for this site yet. Log in with your username and password, or ask the admin (SETUP.md, “Sign in with Google”).');
+      try { sessionStorage.setItem('dscNext', 'dashboard'); } catch (e) {}
+      const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } } });
+      if (error) throw new Error(/not enabled|provider/i.test(error.message) ? 'Sign in with Google is not switched on for this site yet.' : error.message);
+    },
     async myCV() { const rows = await q(sb.from('cv_profiles').select('*').eq('user_id', me.id)); return rows[0] || null; },
     saveCV: c => { const { user_id, ...f } = c; return q(sb.from('cv_profiles').upsert({ ...f, user_id: me.id, updated_at: new Date().toISOString() }).select().single()); },
     publicCV: username => rpc('public_cv', { p_username: username }),
@@ -680,7 +699,17 @@ STEM.resolveConfig = async () => {
   } catch (e) {}
   return 'none';
 };
-STEM.makeStore = () => (CFG.supabaseUrl && CFG.supabaseAnonKey ? liveStore() : demoStore());
+// Demo mode is for development only: localhost, a file opened from disk, or the Claude preview.
+STEM.demoAllowed = () => location.protocol === 'file:' || (CFG.demoHosts || []).includes(location.hostname) || /claudeusercontent|claude\.ai/.test(location.host);
+// On the real site with no server settings (Netlify function down, or no internet on the first visit):
+// the labs work, but no account, demo or real, can be used. Nothing pretends to work.
+const unavailableStore = () => {
+  const base = demoStore(), msg = 'The Brana STEM server cannot be reached right now, so logging in and saving are paused. The labs still work. Please try again later.';
+  const ok = new Set(['getSubjects', 'getLabs', 'getBrand', 'getAbout', 'authProviders', 'accessToken', 'onChange', 'listTeam', 'refreshMe']);
+  const keep = { mode: 'unavailable', init: async () => null, signOut: async () => {}, listTeam: async () => [], refreshMe: async () => null, getAbout: async () => ({ ...STEM.DEFAULT_ABOUT }), getBrand: async () => (STEM.brand ? STEM.brand.get() : {}), authProviders: async () => ({}), accessToken: async () => '' };
+  return new Proxy(base, { get(t, k) { if (k in keep) return keep[k]; if (ok.has(k) || typeof t[k] !== 'function') return t[k]; return () => Promise.reject(new Error(msg)); } });
+};
+STEM.makeStore = () => (CFG.supabaseUrl && CFG.supabaseAnonKey ? liveStore() : STEM.demoAllowed() ? demoStore() : unavailableStore());
 STEM.levelFor = levelFor;
 STEM.COMPLETE = { seconds: COMPLETE_SECONDS, interactions: COMPLETE_INTERACTIONS };
 })();

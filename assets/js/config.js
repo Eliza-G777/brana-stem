@@ -6,6 +6,9 @@ STEM.CONFIG = {
   // Only fill them in if you host the site somewhere other than Netlify. Empty everywhere = DEMO mode.
   supabaseUrl: '',
   supabaseAnonKey: '',        // the "anon public" key (safe to put here)
+  // Demo mode (fake accounts saved in one browser) only runs on these development hosts.
+  // On the real website, if the server cannot be reached, the labs still work but nobody can log in.
+  demoHosts: ['localhost', '127.0.0.1', ''],
   loginDomain: 'dangila-stem.netlify.app', // must match LOGIN_DOMAIN in Netlify (usernames become name@this-domain)
   usersApi: '/api/users',      // the Netlify function that creates accounts
   tutorApi: '/api/tutor',      // the Netlify function for the AI tutor

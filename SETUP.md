@@ -42,7 +42,7 @@ Then:
 
 ## 4. Check everything and create your admin account
 
-1. Open **https://dangila-stem.netlify.app/#setup** (or click **Setup** at the bottom of any page).
+1. Open **https://branastudio.com/#setup**. Before any admin exists, this page is open so you can create the first admin. After that, only a logged-in admin can open it (the link appears at the bottom of the page for admins only).
 2. Every line should show a green ✓. Each red ✗ says exactly what to fix.
 3. Use the form **Create or repair the admin account**: enter your `SETUP_CODE`, username `elizabeth`, your name and a new password. If an old account is broken, the same form repairs it.
 4. Go to **Log in** and log in as `elizabeth`. The yellow "Demo mode" bar should be gone.
@@ -77,7 +77,7 @@ Then:
 | Reset a forgotten password | Students → the student → Reset password |
 | Make someone a teacher or admin | Admin → Users → Role |
 | AI limits, models, AI on or off per subject | Admin → AI tutor, Admin → Subjects |
-| Locked out of the admin account | /#setup → Create or repair the admin account |
+| Locked out of the admin account | Ask another admin to reset your password (Admin → Users), or in Supabase open Authentication → Users, find your login, and send a password reset or set a new password. The /#setup page only opens for a logged-in admin. |
 | Check a certificate | Footer → Check a certificate |
 
 ## Improving the Amharic
@@ -145,9 +145,9 @@ Everyone with an account can write posts (**Blog → Write a post**) with a cove
 
 - **A button does nothing after an update**: the browser is still using old files. Press **Ctrl + Shift + R** (or clear the browser cache) once.
 
-Open **/#setup** first: it checks every connection.
+Log in as an admin and open **/#setup** first: it checks every connection.
 - **Website mode: DEMO**: `SUPABASE_URL` or `SUPABASE_ANON_KEY` is missing in Netlify, or you didn't redeploy after adding them.
-- **"Wrong username or password"**: create or repair the admin on /#setup, then log in with that username and password.
+- **"Wrong username or password"**: before the first admin exists, create the admin on /#setup. After that, another admin (or Supabase → Authentication → Users) resets the password.
 - **"The setup code is wrong"**: type exactly the `SETUP_CODE` value from Netlify (it is case-sensitive).
 - **"The AI service is not active yet"**: do one production deploy and check the plan has AI features.
 - **Python never finishes loading**: the network may block cdn.jsdelivr.net. Try another network once.
@@ -157,5 +157,5 @@ Open **/#setup** first: it checks every connection.
 
 - Students see only their own progress, results and submissions. Teachers see everyone's.
 - Exam answers never reach students' browsers. Students cannot give themselves grades.
-- The service_role key and SETUP_CODE live only in Netlify (marked secret). The /#setup page never shows keys, names or emails.
+- The service_role key and SETUP_CODE live only in Netlify (marked secret). The /#setup page never shows keys, names or emails, and the server only answers it for a logged-in admin (or before the first admin exists).
 - If a secret key leaks, create a new one in Supabase, update Netlify and redeploy.

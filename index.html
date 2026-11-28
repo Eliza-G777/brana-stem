@@ -18,12 +18,13 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/style.css">
+<script src="assets/js/theme-boot.js"></script>
 </head>
 <body>
 <header class="top"><div class="wrap">
   <a class="brand" href="#home" aria-label="Brana STEM home"><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#logoMark"/></svg><span class="bname"><b>Brana STEM</b></span></a>
   <nav class="main" id="nav"></nav>
-  <div class="hbtns"><button class="iconbtn installbtn" hidden aria-label="Install the app"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>Install</span></button><button class="iconbtn langbtn" data-noi18n lang="am" aria-label="Change language">አማርኛ</button><button class="iconbtn themebtn" aria-label="Switch to night mode">☾</button></div>
+  <div class="hbtns"><button class="iconbtn langbtn" data-noi18n lang="am" aria-label="Change language">አማርኛ</button><button class="iconbtn themebtn" aria-label="Switch to night mode">☾</button></div>
   <div id="acctBtn"></div>
   <button class="iconbtn menubtn" aria-label="Open menu" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </div></header>
@@ -202,7 +203,7 @@ SIMS.push({
       <li>Dangila General Secondary School</li><li>Dangila, Ethiopia</li>
     </ul></div>
   </div>
-  <div class="fbottom"><span>© <span id="fYear">2026</span> Brana STEM · Dangila General Secondary School</span><span><a href="#guide">Guide</a> · <a href="#setup">Site setup</a></span></div>
+  <div class="fbottom"><span>© <span id="fYear">2026</span> Brana STEM · Dangila General Secondary School</span><span><a href="#guide">Guide</a> · <a href="#app">Use offline</a><button type="button" class="installbtn installlink" hidden> · Install the app</button><a class="adminonly" href="#setup" hidden> · Site setup</a></span></div>
 </div></footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 

@@ -244,19 +244,23 @@ async function aiTab(el) {
     <p class="note">Students choose from these models in AI Studio. Netlify AI Gateway provides Anthropic (Claude), OpenAI (ChatGPT) and Google (Gemini) with no API keys. Model names change over time: check Netlify's AI Gateway documentation for current names. "Teachers only" hides a model from students, which is useful for more expensive models.</p>
     <div class="mtable"></div><div class="row between"><button class="btn ghost addm">+ Add model</button><button class="btn y savem">Save models</button></div>`);
   const drawM = () => {
-    el.querySelector('.mtable').innerHTML = `<div class="tablewrap"><table><thead><tr><th>Name shown</th><th>Provider</th><th>Model name</th><th>On</th><th>Teachers only</th><th></th></tr></thead><tbody>${models.map((m, i) => `<tr data-i="${i}">
+    el.querySelector('.mtable').innerHTML = `<div class="tablewrap"><table><thead><tr><th>Name shown</th><th>Provider</th><th>Model name</th><th>On</th><th>Teachers only</th><th>Live status</th><th></th></tr></thead><tbody>${models.map((m, i) => `<tr data-i="${i}">
       <td><input class="ml" value="${E(m.label)}" aria-label="Name shown"></td>
       <td><select class="mp" aria-label="Provider">${['anthropic', 'openai', 'gemini'].map(p => `<option ${p === m.provider ? 'selected' : ''}>${p}</option>`).join('')}</select></td>
       <td><input class="mm mono" value="${E(m.model)}" aria-label="Model name"></td>
       <td><input type="checkbox" class="me" ${m.enabled !== false ? 'checked' : ''} aria-label="On"></td>
       <td><input type="checkbox" class="ms" ${m.staff_only ? 'checked' : ''} aria-label="Teachers only"></td>
-      <td><button class="btn ghost sm rmm">Remove</button></td></tr>`).join('')}</tbody></table></div>`;
+      <td><span class="mstat" data-k="${E(m.key)}"></span></td><td><button class="btn ghost sm rmm">Remove</button></td></tr>`).join('')}</tbody></table></div>`;
     el.querySelectorAll('.mtable tr[data-i]').forEach(tr => { const m = models[+tr.dataset.i];
       tr.querySelector('.ml').oninput = e => m.label = e.target.value; tr.querySelector('.mp').onchange = e => m.provider = e.target.value;
       tr.querySelector('.mm').oninput = e => m.model = e.target.value.trim(); tr.querySelector('.me').onchange = e => m.enabled = e.target.checked;
       tr.querySelector('.ms').onchange = e => m.staff_only = e.target.checked; tr.querySelector('.rmm').onclick = () => { models.splice(+tr.dataset.i, 1); drawM(); }; });
   };
   drawM();
+  // Which saved models the live site can really use (a provider listed here may still be switched off in Netlify AI Gateway)
+  const status = async () => { if (store().mode !== 'live') return; try { const r = await store().ai({ mode: 'models', all: true });
+    (r.models || []).forEach(x => { const c = el.querySelector(`.mstat[data-k="${CSS.escape(x.key)}"]`); if (c) c.innerHTML = x.available ? '<span class="badge ok">Ready</span>' : `<span class="badge bad" title="${E(x.why)}">Not available</span><small class="muted"> ${E(x.why)}</small>`; }); } catch (e) { el.querySelectorAll('.mstat').forEach(c => c.innerHTML = `<small class="muted">${E(ui.err(e))}</small>`); } };
+  status();
   el.querySelector('.addm').onclick = () => { models.push({ key: 'model-' + Date.now().toString(36), label: 'New model', provider: 'anthropic', model: '', enabled: true, staff_only: false }); drawM(); };
   el.querySelector('.savem').onclick = async () => {
     const clean = models.filter(m => m.label.trim() && m.model.trim()).map(m => ({ ...m, key: m.key || slug(m.label) }));

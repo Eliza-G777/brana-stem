@@ -67,6 +67,7 @@ app.install = async () => {
     const r = await app.prompt.userChoice.catch(() => null);
     app.prompt = null; updateInstall();
     if (r && r.outcome === 'accepted') ui.toast('Installing Brana STEM…');
+    else try { localStorage.setItem('branaInstallDismissed', String(Date.now())); } catch (e) {} // never asked again unless they click
     return;
   }
   const m = ui.modal(`<h3>Install Brana STEM</h3>${howTo()}<div class="row end"><a class="btn ghost" href="#app">More ways to install</a></div>`);

@@ -2,7 +2,7 @@
 
 The learning website of Brana STEM, the STEM Club at Dangila General Secondary School: interactive chemistry, physics, biology, maths and coding labs, with classes (like Google Classroom), courses, exams, certificates, an AI tutor, and an installable app for phones and computers that works offline. See [APP.md](APP.md).
 
-**To go live, follow [SETUP.md](SETUP.md). Then open /#setup to check everything.** Until then the site runs in demo mode, with accounts `elizabeth / admin123`, `teacher / teacher123` and `abebe / student123`.
+**To go live, follow [SETUP.md](SETUP.md). Then log in as admin and open /#setup to check everything.** Demo mode (everything saved in one browser) only runs on your own computer (localhost), never on the live site. Demo accounts: `elizabeth / admin123`, `teacher / teacher123` and `abebe / student123`.
 
 ## What it does
 
@@ -94,7 +94,7 @@ Copy a file in `assets/js/sims/`, change its `id`, `subject`, `title` and `mount
 ## Phase 3: easier setup, Amharic, night mode, AI Studio, e-learning
 
 - **Settings from Netlify** (`netlify/functions/config.mjs`): the site reads its Supabase URL and anon key from Netlify environment variables, so `config.js` stays empty.
-- **Setup page** `/#setup` (`netlify/functions/setup.mjs`, `assets/js/pages/setup.js`): checks every connection and creates or repairs the admin account, protected by `SETUP_CODE`.
+- **Setup page** `/#setup` (`netlify/functions/setup.mjs`, `assets/js/pages/setup.js`): checks every connection and creates or repairs the admin account. Only a logged-in admin can use it (checked on the server), except before the first admin exists; repairs also need `SETUP_CODE`.
 - **English ↔ Amharic** (`assets/js/i18n.js`): one button translates menus, buttons and pages. The translations are an editable list.
 - **Day / night mode**: one button, remembered on each device.
 - **AI Studio** `/#ai` (`assets/js/pages/studio.js`): Claude, ChatGPT and Gemini through Netlify AI Gateway, with seven tools (ask, explain simply, step-by-step solver, English↔Amharic translation, flashcards, practice quiz, writing feedback) and side-by-side model comparison. The admin manages the model list and limits.

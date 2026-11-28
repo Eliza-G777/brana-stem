@@ -10,8 +10,15 @@ STEM.pages.push({
     const wrap = el.querySelector('.band:last-child .wrap');
     let h = null, err = '';
     try {
-      const r = await fetch('/api/setup', { cache: 'no-store' });
-      if (r.ok && /json/.test(r.headers.get('content-type') || '')) h = await r.json(); else err = r.status === 401 || r.status === 403 ? 'Netlify is blocking the server: the site is locked by "Visitor access" (team login). In Netlify open Project configuration → Access & security → Visitor access and set it to "Non-production deploys only" (or turn it off). Students cannot open the site until you do.' : `The setup check (/api/setup) did not answer (error ${r.status}). This page only works on your Netlify site, after the latest files are deployed.`;
+      const tok = STEM.store.accessToken ? await STEM.store.accessToken() : '';
+      const r = await fetch('/api/setup', { cache: 'no-store', headers: tok ? { 'x-brana-auth': tok } : {} });
+      const j = /json/.test(r.headers.get('content-type') || '') ? await r.json().catch(() => null) : null;
+      if (j && j.adminOnly) {
+        // The server decides: once the site has an admin, only admins may see or use setup
+        wrap.innerHTML = `<div class="card"><h3>Administrators only</h3><p>${E(j.error)}</p><div class="row">${STEM.state.user ? '<a class="btn ghost" href="#home">Go home</a>' : '<a class="btn y" href="#login">Log in as admin</a>'}</div></div>`;
+        return;
+      }
+      if (r.ok && j) h = j; else err = r.status === 401 || r.status === 403 ? 'Netlify is blocking the server: the site is locked by "Visitor access" (team login). In Netlify open Project configuration → Access & security → Visitor access and set it to "Non-production deploys only" (or turn it off). Students cannot open the site until you do.' : `The setup check (/api/setup) did not answer (error ${r.status}). This page only works on your Netlify site, after the latest files are deployed.`;
     } catch (e) { err = 'The setup check could not be reached. This page only works on your Netlify site.'; }
     const live = STEM.store.mode === 'live';
     const items = [];
@@ -37,6 +44,7 @@ STEM.pages.push({
       if (h.usersWithoutProfile) items.push(row(false, `${h.usersWithoutProfile} login(s) without a profile`, 'Probably created before schema.sql was run. Use the form below with the same username to repair your admin account. Students can be deleted and created again from the site.'));
       if (h.usersOtherDomain) items.push(row(false, `${h.usersOtherDomain} login(s) with an email not ending in @${E(v.LOGIN_DOMAIN)}`, `The site turns a username into username@${E(v.LOGIN_DOMAIN)}. Accounts with other emails can only log in by typing their full email. Simplest fix: create your admin again with the form below.`));
       items.push(row(v.SETUP_CODE, 'Netlify variable SETUP_CODE (needed for the form below)', 'Add SETUP_CODE with any secret word you choose (mark it secret), then redeploy.'));
+      if (live && STEM.store.authProviders) { const p = await STEM.store.authProviders().catch(() => ({})); items.push(row(p.google ? true : null, `Sign in with Google: ${p.google ? 'switched on' : 'off (the button is hidden on the login page)'}`, 'Optional. To switch it on, follow SETUP.md → “Sign in with Google”.')); }
       items.push(row(h.ai, 'AI service (Netlify AI Gateway)', 'Switches on after a production deploy on a credit-based Netlify plan. Only needed for the AI tutor and AI Studio.'));
     }
     wrap.innerHTML = `${err ? `<div class="out badbox"><p>${E(err)}</p></div>` : ''}
@@ -45,8 +53,8 @@ STEM.pages.push({
         <h3>Create or repair the admin account</h3>
         <p class="note">This creates your admin login${h ? ` as <b>username@${E(h.env.LOGIN_DOMAIN)}</b>` : ''}. If the account already exists, it sets the new password and makes sure it is admin. Protected by the SETUP_CODE you put in Netlify.</p>
         <label>Setup code<input name="code" type="password" required autocomplete="off"></label>
-        <label>Username<input name="username" required value="elizabeth" autocapitalize="none" spellcheck="false"></label>
-        <label>Full name<input name="full_name" value="Elizabeth Genetu"></label>
+        <label>Username<input name="username" required autocapitalize="none" spellcheck="false" autocomplete="off"></label>
+        <label>Full name<input name="full_name" autocomplete="off"></label>
         <label>New password (at least 6 characters)<input name="password" type="password" required minlength="6" autocomplete="new-password"></label>
         <button class="btn y">Create or repair admin</button><p class="formmsg" aria-live="polite"></p>
       </form>
